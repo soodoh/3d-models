@@ -17,6 +17,7 @@ MODEL=gridfinity_shims
 .venv/bin/python preview.py "$MODEL" --no-preview
 .venv/bin/python preview.py "$MODEL" --views isometric,top,front,right
 .venv/bin/python -m unittest discover -s tests
+.venv/bin/python -m unittest discover -s tests_build123d
 .venv/bin/python scripts/geometry_baseline.py check
 .venv/bin/python -m ruff check .
 .venv/bin/python -m ruff format --check .
@@ -50,7 +51,9 @@ MODEL=gridfinity_shims
 - `src/print_models/catalog.py`: registry of models exposed by `generate-model`.
 - `src/print_models/cli.py`: model description, parameter parsing, and export behavior.
 - `preview.py`: geometry inspection, preview rendering, and export helper.
+- `src/print_models/gridfinity.py`: Gridfinity bins and baseplates in build123d. No registered model uses it yet.
 - `tests/`: `unittest` tests, including geometry-policy coverage.
+- `tests_build123d/`: tests for build123d code, run as a separate process.
 - `docs/stl_validation.md`: baseline-mesh comparison procedure.
 - `scripts/geometry_baseline.py`: checks each model's measurements against `tests/geometry_baselines.json`.
 - `src/print_models/cadquery_speedups.py`: temporary workaround for a slow CadQuery lookup.
@@ -67,6 +70,14 @@ MODEL=gridfinity_shims
 - Prefer shared helpers and existing model patterns over parallel implementations.
 - Use fillets or chamfers where they improve printing, while preserving intended fit and tolerances.
 - Build geometry parametrically. Never import an STL reference mesh into CadQuery as implementation geometry; downloaded meshes are validation baselines only.
+
+## build123d and CadQuery
+
+The repository is moving from CadQuery to build123d. Their CAD kernels crash Python when both run in one process, in either import order.
+
+- Use only one of the two libraries in a module, and never import `print_models.gridfinity` from a CadQuery model or from `tests/`.
+- Put tests for build123d code in `tests_build123d/` and run that directory on its own.
+- Compare results between the libraries through recorded measurements or exported STL files.
 
 ## Code conventions
 

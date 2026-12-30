@@ -19,7 +19,14 @@
     },
     {
       "description": "CAD libraries can change model geometry, so review these updates",
-      "matchPackageNames": ["cadquery", "cadquery-ocp", "cqgridfinity", "cqkit"],
+      "matchPackageNames": [
+        "build123d",
+        "cadquery",
+        "cadquery-ocp",
+        "cqgridfinity",
+        "cqkit",
+        "nanocct"
+      ],
       "groupName": "CAD libraries",
       "automerge": false
     }

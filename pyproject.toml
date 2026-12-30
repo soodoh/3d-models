@@ -9,6 +9,7 @@ description = "A CadQuery starter repo for parametric 3D-printable models."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+  "build123d>=0.15,<0.16",
   "cadquery>=2.5,<3",
   "cqgridfinity>=0.5.7,<0.6",
   "pillow>=10,<13",
