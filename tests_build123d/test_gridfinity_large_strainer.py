@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-import cadquery as cq
+from build123d import Vector
 
 from print_models.catalog import load_models
 from print_models.models.gridfinity_large_strainer import (
@@ -20,7 +20,7 @@ class LargeStrainerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.holder = build()
-        cls.shape = cls.holder.val()
+        cls.shape = cls.holder
         cls.medium_scale = 79.3 / 95.5
         cls.large_radius = 85.53846153846153 / 2.0
         cls.medium_radius = 71.76335078534032 / 2.0
@@ -33,8 +33,8 @@ class LargeStrainerTests(unittest.TestCase):
             medium_radius_mm=cls.medium_radius,
             support_ring_width_mm=4.0,
         )
-        cls.large_center = cq.Vector(*large_center)
-        cls.medium_center = cq.Vector(*medium_center)
+        cls.large_center = Vector(*large_center)
+        cls.medium_center = Vector(*medium_center)
 
     def test_catalog_exposes_four_by_three_defaults(self) -> None:
         models = load_models()
@@ -49,12 +49,12 @@ class LargeStrainerTests(unittest.TestCase):
         self.assertEqual(PARAMETERS["medium_top_lip_diameter_mm"], 79.3)
 
     def test_default_holder_has_four_by_three_four_u_envelope(self) -> None:
-        bounding_box = self.shape.BoundingBox()
+        bounding_box = self.shape.bounding_box()
 
-        self.assertAlmostEqual(bounding_box.xlen, 167.5, places=3)
-        self.assertAlmostEqual(bounding_box.ylen, 125.5, places=3)
-        self.assertAlmostEqual(bounding_box.zlen, 31.8, places=3)
-        self.assertEqual(len(self.holder.solids().vals()), 1)
+        self.assertAlmostEqual(bounding_box.size.X, 167.5, places=3)
+        self.assertAlmostEqual(bounding_box.size.Y, 125.5, places=3)
+        self.assertAlmostEqual(bounding_box.size.Z, 31.8, places=3)
+        self.assertEqual(len(self.holder.solids()), 1)
 
     def test_large_profile_preserves_previous_measured_dimensions(self) -> None:
         profile_parameters = {
@@ -74,13 +74,13 @@ class LargeStrainerTests(unittest.TestCase):
 
     def test_large_cavity_matches_previous_eighteen_mm_cutout(self) -> None:
         cavity = self._build_large_cavity()
-        bounding_box = cavity.val().BoundingBox()
+        bounding_box = cavity.bounding_box()
 
-        self.assertAlmostEqual(bounding_box.xlen, 85.53846153846153, places=6)
-        self.assertAlmostEqual(bounding_box.ylen, 85.53846153846153, places=6)
-        self.assertAlmostEqual(bounding_box.zmin, 10.0, places=6)
-        self.assertAlmostEqual(bounding_box.zmax, 28.2, places=6)
-        self.assertAlmostEqual(cavity.val().Volume(), 98140.72700096162, places=3)
+        self.assertAlmostEqual(bounding_box.size.X, 85.53846153846153, places=6)
+        self.assertAlmostEqual(bounding_box.size.Y, 85.53846153846153, places=6)
+        self.assertAlmostEqual(bounding_box.min.Z, 10.0, places=6)
+        self.assertAlmostEqual(bounding_box.max.Z, 28.2, places=6)
+        self.assertAlmostEqual(cavity.volume, 98140.72700096162, places=3)
 
     def test_medium_cavity_scales_every_strainer_dimension(self) -> None:
         scale = self.medium_scale
@@ -100,33 +100,33 @@ class LargeStrainerTests(unittest.TestCase):
         )
 
         cavity = self._build_medium_cavity()
-        bounding_box = cavity.val().BoundingBox()
-        self.assertAlmostEqual(bounding_box.xlen, 71.76335078534032, places=6)
-        self.assertAlmostEqual(bounding_box.ylen, 71.76335078534032, places=6)
-        self.assertAlmostEqual(bounding_box.zmin, 10.0, places=6)
-        self.assertAlmostEqual(bounding_box.zmax, 28.2, places=6)
+        bounding_box = cavity.bounding_box()
+        self.assertAlmostEqual(bounding_box.size.X, 71.76335078534032, places=6)
+        self.assertAlmostEqual(bounding_box.size.Y, 71.76335078534032, places=6)
+        self.assertAlmostEqual(bounding_box.min.Z, 10.0, places=6)
+        self.assertAlmostEqual(bounding_box.max.Z, 28.2, places=6)
 
     def test_contoured_cavities_are_staggered_across_the_holder(self) -> None:
-        self.assertLess(self.large_center.x, self.medium_center.x)
-        self.assertLess(self.large_center.y, self.medium_center.y)
+        self.assertLess(self.large_center.X, self.medium_center.X)
+        self.assertLess(self.large_center.Y, self.medium_center.Y)
 
         for center in (self.large_center, self.medium_center):
-            self.assertFalse(self.shape.isInside(center + cq.Vector(0.0, 0.0, 20.0), 1e-6))
+            self.assertFalse(self.shape.is_inside(center + Vector(0.0, 0.0, 20.0), 1e-6))
 
-        self.assertTrue(self.shape.isInside(cq.Vector(0.0, -50.0, 20.0), 1e-6))
+        self.assertTrue(self.shape.is_inside(Vector(0.0, -50.0, 20.0), 1e-6))
 
     def test_blind_cavities_leave_a_floor_at_eighteen_mm_depth(self) -> None:
         for center in (self.large_center, self.medium_center):
-            self.assertTrue(self.shape.isInside(center + cq.Vector(0.0, 0.0, 9.8), 1e-6))
-            self.assertFalse(self.shape.isInside(center + cq.Vector(0.0, 0.0, 10.1), 1e-6))
+            self.assertTrue(self.shape.is_inside(center + Vector(0.0, 0.0, 9.8), 1e-6))
+            self.assertFalse(self.shape.is_inside(center + Vector(0.0, 0.0, 10.1), 1e-6))
 
     def test_center_layout_preserves_edge_and_inter_cavity_material(self) -> None:
-        self.assertAlmostEqual(self.large_center.x, -35.98076923076923, places=6)
-        self.assertAlmostEqual(self.large_center.y, -14.980769230769234, places=6)
-        self.assertAlmostEqual(self.medium_center.x, 42.86832460732984, places=6)
-        self.assertAlmostEqual(self.medium_center.y, 21.86832460732984, places=6)
+        self.assertAlmostEqual(self.large_center.X, -35.98076923076923, places=6)
+        self.assertAlmostEqual(self.large_center.Y, -14.980769230769234, places=6)
+        self.assertAlmostEqual(self.medium_center.X, 42.86832460732984, places=6)
+        self.assertAlmostEqual(self.medium_center.Y, 21.86832460732984, places=6)
 
-        center_distance = self.large_center.sub(self.medium_center).Length
+        center_distance = (self.large_center - self.medium_center).length
         cavity_gap = center_distance - self.large_radius - self.medium_radius
         self.assertGreaterEqual(cavity_gap, 8.0)
         self.assertAlmostEqual(cavity_gap, 8.383772649354434, places=6)

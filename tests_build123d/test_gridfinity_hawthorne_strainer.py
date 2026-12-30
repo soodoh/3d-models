@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import unittest
 
+from build123d import Vector
+
 from print_models.catalog import load_models
 from print_models.models.gridfinity_hawthorne_strainer import PARAMETERS, build
 
@@ -12,7 +14,7 @@ class HawthorneStrainerGeometryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.cradle = build()
-        cls.shape = cls.cradle.val()
+        cls.shape = cls.cradle
 
     def test_catalog_exposes_measured_strainer_dimensions(self) -> None:
         models = load_models()
@@ -28,37 +30,31 @@ class HawthorneStrainerGeometryTests(unittest.TestCase):
         self.assertEqual(PARAMETERS["handle_straight_width_mm"], 30.0)
 
     def test_cradle_preserves_three_by_four_four_unit_envelope(self) -> None:
-        bounding_box = self.shape.BoundingBox()
+        bounding_box = self.shape.bounding_box()
 
-        self.assertAlmostEqual(bounding_box.xlen, 125.5, places=3)
-        self.assertAlmostEqual(bounding_box.ylen, 167.5, places=3)
-        self.assertAlmostEqual(bounding_box.zlen, 31.8, places=3)
-        self.assertEqual(len(self.cradle.solids().vals()), 1)
+        self.assertAlmostEqual(bounding_box.size.X, 125.5, places=3)
+        self.assertAlmostEqual(bounding_box.size.Y, 167.5, places=3)
+        self.assertAlmostEqual(bounding_box.size.Z, 31.8, places=3)
+        self.assertEqual(len(self.cradle.solids()), 1)
 
     def test_traced_head_well_is_deep_and_preserves_floor(self) -> None:
-        import cadquery as cq
-
-        self.assertTrue(self.shape.isInside(cq.Vector(0.0, 18.0, 9.5), 1e-6))
-        self.assertFalse(self.shape.isInside(cq.Vector(0.0, 18.0, 10.5), 1e-6))
-        self.assertTrue(self.shape.isInside(cq.Vector(52.0, 18.0, 27.5), 1e-6))
+        self.assertTrue(self.shape.is_inside(Vector(0.0, 18.0, 9.5), 1e-6))
+        self.assertFalse(self.shape.is_inside(Vector(0.0, 18.0, 10.5), 1e-6))
+        self.assertTrue(self.shape.is_inside(Vector(52.0, 18.0, 27.5), 1e-6))
 
     def test_handle_track_is_shallower_than_head_well(self) -> None:
-        import cadquery as cq
-
-        self.assertTrue(self.shape.isInside(cq.Vector(0.0, -50.0, 24.5), 1e-6))
-        self.assertFalse(self.shape.isInside(cq.Vector(0.0, -50.0, 25.5), 1e-6))
-        self.assertFalse(self.shape.isInside(cq.Vector(0.0, 18.0, 10.5), 1e-6))
+        self.assertTrue(self.shape.is_inside(Vector(0.0, -50.0, 24.5), 1e-6))
+        self.assertFalse(self.shape.is_inside(Vector(0.0, -50.0, 25.5), 1e-6))
+        self.assertFalse(self.shape.is_inside(Vector(0.0, 18.0, 10.5), 1e-6))
 
     def test_cutout_follows_the_photographed_outer_profile(self) -> None:
-        import cadquery as cq
-
-        self.assertFalse(self.shape.isInside(cq.Vector(50.0, 35.0, 27.0), 1e-6))
-        self.assertTrue(self.shape.isInside(cq.Vector(52.0, 35.0, 27.0), 1e-6))
-        self.assertTrue(self.shape.isInside(cq.Vector(30.0, -20.0, 27.0), 1e-6))
-        self.assertFalse(self.shape.isInside(cq.Vector(15.5, -40.0, 27.0), 1e-6))
-        self.assertTrue(self.shape.isInside(cq.Vector(17.5, -40.0, 27.0), 1e-6))
-        self.assertFalse(self.shape.isInside(cq.Vector(0.0, 68.0, 27.0), 1e-6))
-        self.assertTrue(self.shape.isInside(cq.Vector(0.0, 70.0, 27.0), 1e-6))
+        self.assertFalse(self.shape.is_inside(Vector(50.0, 35.0, 27.0), 1e-6))
+        self.assertTrue(self.shape.is_inside(Vector(52.0, 35.0, 27.0), 1e-6))
+        self.assertTrue(self.shape.is_inside(Vector(30.0, -20.0, 27.0), 1e-6))
+        self.assertFalse(self.shape.is_inside(Vector(15.5, -40.0, 27.0), 1e-6))
+        self.assertTrue(self.shape.is_inside(Vector(17.5, -40.0, 27.0), 1e-6))
+        self.assertFalse(self.shape.is_inside(Vector(0.0, 68.0, 27.0), 1e-6))
+        self.assertTrue(self.shape.is_inside(Vector(0.0, 70.0, 27.0), 1e-6))
 
     def test_rejects_a_pocket_shallower_than_the_spring(self) -> None:
         with self.assertRaisesRegex(ValueError, "at least spring_height_mm"):

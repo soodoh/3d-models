@@ -8,9 +8,9 @@ from print_models.models._side_laid_profile import (
     Point2D,
     build_smooth_revolved_cutter,
 )
-from print_models.models.gridfinity_box import FractionalDividerGridfinityBox
 
 NAME = "gridfinity_tea_cup"
+CAD_LIBRARY = "build123d"
 DESCRIPTION = "Side-laid tapered tea-cup cradle for a compact 3x2 Gridfinity footprint."
 PARAMETERS = {
     "unit_width": 3,
@@ -31,10 +31,8 @@ PRINT_NOTES = (
     "applied radially and at both ends."
 )
 
-GRIDFINITY_HEIGHT_UNIT_MM = 7.0
 MINIMUM_CAVITY_FLOOR_MM = 2.0
 MINIMUM_DECK_RING_MM = 2.0
-BOOLEAN_OVERLAP_MM = 0.1
 
 
 def build(
@@ -50,8 +48,12 @@ def build(
     wall_thickness_mm: float = 1.0,
 ):
     """Build a filled Gridfinity cradle and subtract a horizontal tea-cup socket."""
-    import cadquery as cq
-    from cqgridfinity import GR_BASE_HEIGHT, GR_FLOOR
+    from print_models.gridfinity import (
+        BIN_FLOOR_Z,
+        HEIGHT_UNIT_MM,
+        bin_interior_size,
+        gridfinity_deck,
+    )
 
     _validate_parameters(
         unit_width=unit_width,
@@ -66,30 +68,16 @@ def build(
         wall_thickness_mm=wall_thickness_mm,
     )
 
-    box = FractionalDividerGridfinityBox(
-        unit_width=unit_width,
-        unit_depth=unit_depth,
-        unit_height=unit_height,
-        horizontal_specs=(),
-        vertical_specs=(),
-        wall_thickness_mm=wall_thickness_mm,
-        divider_thickness_mm=1.2,
-        scoops=False,
-        lip_enabled=True,
-    ).render()
-    bounding_box = box.val().BoundingBox()
-    floor_top_z = GR_BASE_HEIGHT + GR_FLOOR
-    deck_top_z = unit_height * GRIDFINITY_HEIGHT_UNIT_MM
+    deck_top_z = unit_height * HEIGHT_UNIT_MM
     cavity_bottom_z = deck_top_z - pocket_depth_mm
 
-    if cavity_bottom_z - floor_top_z < MINIMUM_CAVITY_FLOOR_MM:
+    if cavity_bottom_z - BIN_FLOOR_Z < MINIMUM_CAVITY_FLOOR_MM:
         raise ValueError(
             "unit_height is too short for pocket_depth_mm while preserving a "
             f"{MINIMUM_CAVITY_FLOOR_MM:g} mm cavity floor."
         )
 
-    inner_width = bounding_box.xlen - 2.0 * wall_thickness_mm
-    inner_depth = bounding_box.ylen - 2.0 * wall_thickness_mm
+    inner_width, inner_depth = bin_interior_size(unit_width, unit_depth, wall_thickness_mm)
     cutter_length = cup_height_mm + 2.0 * fit_clearance_mm
     if cutter_length + 2.0 * MINIMUM_DECK_RING_MM > inner_width:
         raise ValueError(
@@ -115,13 +103,6 @@ def build(
             f"{MINIMUM_DECK_RING_MM:g} mm deck ring in the selected Gridfinity depth."
         )
 
-    fill_bottom_z = floor_top_z - BOOLEAN_OVERLAP_MM
-    fill_height = deck_top_z - fill_bottom_z
-    insert_fill = (
-        cq.Workplane("XY")
-        .box(inner_width, inner_depth, fill_height)
-        .translate((0.0, 0.0, fill_bottom_z + fill_height / 2.0))
-    )
     cutter = _build_tea_cup_cutter(
         axis_z=deck_top_z + axis_height_above_deck,
         cup_height_mm=cup_height_mm,
@@ -130,7 +111,7 @@ def build(
         top_diameter_mm=top_diameter_mm,
         fit_clearance_mm=fit_clearance_mm,
     )
-    return box.union(insert_fill).cut(cutter).clean()
+    return gridfinity_deck(unit_width, unit_depth, unit_height, wall=wall_thickness_mm) - cutter
 
 
 def _build_tea_cup_cutter(

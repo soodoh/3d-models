@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import math
 
-from print_models.models.gridfinity_box import FractionalDividerGridfinityBox
-
 NAME = "gridfinity_large_strainer"
+CAD_LIBRARY = "build123d"
 DESCRIPTION = (
     "4x3 Gridfinity holder with staggered contoured cavities for a large and proportionally "
     "scaled medium kitchen strainer."
@@ -35,9 +34,7 @@ PRINT_NOTES = (
     "giving an estimated 56.5 mm flat bottom. Both cavities include 1 mm radial fit clearance."
 )
 
-GRIDFINITY_HEIGHT_UNIT_MM = 7.0
 BOOLEAN_OVERLAP_MM = 0.2
-DEFAULT_DIVIDER_THICKNESS_MM = 1.2
 PROFILE_SAMPLE_COUNT = 12
 
 
@@ -59,7 +56,14 @@ def build(
     wall_thickness_mm: float = 1.0,
 ):
     """Build a filled 4x3U holder with two staggered contoured blind cavities."""
-    from cqgridfinity import GR_BASE_HEIGHT, GR_FLOOR
+    from build123d import Pos
+
+    from print_models.gridfinity import (
+        BIN_FLOOR_Z,
+        HEIGHT_UNIT_MM,
+        bin_interior_size,
+        gridfinity_bin,
+    )
 
     _validate_parameters(
         unit_width=unit_width,
@@ -79,29 +83,14 @@ def build(
         wall_thickness_mm=wall_thickness_mm,
     )
 
-    box = FractionalDividerGridfinityBox(
-        unit_width=unit_width,
-        unit_depth=unit_depth,
-        unit_height=unit_height,
-        horizontal_specs=(),
-        vertical_specs=(),
-        wall_thickness_mm=wall_thickness_mm,
-        divider_thickness_mm=DEFAULT_DIVIDER_THICKNESS_MM,
-        scoops=False,
-        lip_enabled=True,
-    ).render()
-    bounding_box = box.val().BoundingBox()
-
-    floor_top_z = GR_BASE_HEIGHT + GR_FLOOR
-    support_top_z = unit_height * GRIDFINITY_HEIGHT_UNIT_MM
+    support_top_z = unit_height * HEIGHT_UNIT_MM
     pocket_bottom_z = support_top_z - pocket_depth_mm
-    if pocket_bottom_z <= floor_top_z - BOOLEAN_OVERLAP_MM:
+    if pocket_bottom_z <= BIN_FLOOR_Z - BOOLEAN_OVERLAP_MM:
         raise ValueError("unit_height is too short for the selected pocket_depth_mm.")
 
-    inner_x_min = bounding_box.xmin + wall_thickness_mm
-    inner_x_max = bounding_box.xmax - wall_thickness_mm
-    inner_y_min = bounding_box.ymin + wall_thickness_mm
-    inner_y_max = bounding_box.ymax - wall_thickness_mm
+    inner_width, inner_depth = bin_interior_size(unit_width, unit_depth, wall_thickness_mm)
+    inner_x_min, inner_x_max = -inner_width / 2.0, inner_width / 2.0
+    inner_y_min, inner_y_max = -inner_depth / 2.0, inner_depth / 2.0
 
     medium_scale = medium_top_lip_diameter_mm / large_top_lip_diameter_mm
     large_cavity = _build_strainer_cavity(
@@ -128,8 +117,8 @@ def build(
         lip_thickness_mm=large_lip_thickness_mm * medium_scale,
         fit_clearance_mm=fit_clearance_mm,
     )
-    large_radius_mm = large_cavity.val().BoundingBox().xlen / 2.0
-    medium_radius_mm = medium_cavity.val().BoundingBox().xlen / 2.0
+    large_radius_mm = large_cavity.bounding_box().size.X / 2.0
+    medium_radius_mm = medium_cavity.bounding_box().size.X / 2.0
     large_center, medium_center = _calculate_cutout_centers(
         inner_x_min=inner_x_min,
         inner_x_max=inner_x_max,
@@ -145,18 +134,12 @@ def build(
         x_max=inner_x_max + BOOLEAN_OVERLAP_MM,
         y_min=inner_y_min - BOOLEAN_OVERLAP_MM,
         y_max=inner_y_max + BOOLEAN_OVERLAP_MM,
-        z_min=floor_top_z - BOOLEAN_OVERLAP_MM,
+        z_min=BIN_FLOOR_Z - BOOLEAN_OVERLAP_MM,
         z_max=support_top_z + BOOLEAN_OVERLAP_MM,
     )
-    positioned_large_cavity = large_cavity.translate((large_center[0], large_center[1], 0.0))
-    positioned_medium_cavity = medium_cavity.translate((medium_center[0], medium_center[1], 0.0))
-
-    return (
-        box.union(surrounding_fill)
-        .cut(positioned_large_cavity)
-        .cut(positioned_medium_cavity)
-        .clean()
-    )
+    holder = gridfinity_bin(unit_width, unit_depth, unit_height, wall=wall_thickness_mm)
+    cavities = [Pos(*large_center) * large_cavity, Pos(*medium_center) * medium_cavity]
+    return holder + surrounding_fill - cavities
 
 
 def _build_strainer_cavity(
@@ -173,7 +156,7 @@ def _build_strainer_cavity(
     fit_clearance_mm: float,
 ):
     """Build a strainer's measured or proportionally scaled outer-bowl cavity."""
-    import cadquery as cq
+    from build123d import Axis, Polyline, Spline, make_face, revolve
 
     cavity_height = pocket_depth_mm + BOOLEAN_OVERLAP_MM
     curve_height = strainer_height_mm - bottom_curve_start_from_top_mm
@@ -195,51 +178,44 @@ def _build_strainer_cavity(
                     under_lip_height=under_lip_height,
                 )
                 + fit_clearance_mm,
+                0.0,
                 item_bottom_z + height,
             )
         )
 
-    profile = (
-        cq.Workplane("XZ")
-        .moveTo(0.0, item_bottom_z)
-        .lineTo(flat_bottom_diameter_mm / 2.0 + fit_clearance_mm, item_bottom_z)
+    bottom_edge = (flat_bottom_diameter_mm / 2.0 + fit_clearance_mm, 0.0, item_bottom_z)
+    curve = Spline(bottom_edge, *curve_points)
+    wall_heights = []
+    if curve_end_height < under_lip_height < cavity_height:
+        wall_heights.append(under_lip_height)
+    if cavity_height > curve_end_height:
+        wall_heights.append(cavity_height)
+    wall_points = [
+        (
+            _radius_at_height(
+                height,
+                top_lip_diameter_mm=top_lip_diameter_mm,
+                under_lip_diameter_mm=under_lip_diameter_mm,
+                bottom_curve_diameter_mm=bottom_curve_diameter_mm,
+                flat_bottom_diameter_mm=flat_bottom_diameter_mm,
+                strainer_height_mm=strainer_height_mm,
+                curve_height=curve_height,
+                under_lip_height=under_lip_height,
+            )
+            + fit_clearance_mm,
+            0.0,
+            item_bottom_z + height,
+        )
+        for height in wall_heights
+    ]
+    outline = Polyline(
+        curve_points[-1],
+        *wall_points,
+        (0.0, 0.0, item_bottom_z + cavity_height),
+        (0.0, 0.0, item_bottom_z),
+        bottom_edge,
     )
-    if curve_points:
-        profile = profile.spline(curve_points, includeCurrent=True)
-    last_height = curve_end_height
-    if under_lip_height < cavity_height and under_lip_height > last_height:
-        profile = profile.lineTo(
-            _radius_at_height(
-                under_lip_height,
-                top_lip_diameter_mm=top_lip_diameter_mm,
-                under_lip_diameter_mm=under_lip_diameter_mm,
-                bottom_curve_diameter_mm=bottom_curve_diameter_mm,
-                flat_bottom_diameter_mm=flat_bottom_diameter_mm,
-                strainer_height_mm=strainer_height_mm,
-                curve_height=curve_height,
-                under_lip_height=under_lip_height,
-            )
-            + fit_clearance_mm,
-            item_bottom_z + under_lip_height,
-        )
-        last_height = under_lip_height
-    if cavity_height > last_height:
-        profile = profile.lineTo(
-            _radius_at_height(
-                cavity_height,
-                top_lip_diameter_mm=top_lip_diameter_mm,
-                under_lip_diameter_mm=under_lip_diameter_mm,
-                bottom_curve_diameter_mm=bottom_curve_diameter_mm,
-                flat_bottom_diameter_mm=flat_bottom_diameter_mm,
-                strainer_height_mm=strainer_height_mm,
-                curve_height=curve_height,
-                under_lip_height=under_lip_height,
-            )
-            + fit_clearance_mm,
-            item_bottom_z + cavity_height,
-        )
-    profile = profile.lineTo(0.0, item_bottom_z + cavity_height).close()
-    return profile.revolve(360.0, (0.0, 0.0), (0.0, 1.0))
+    return revolve(make_face([curve, outline]), Axis.Z)
 
 
 def _radius_at_height(
@@ -322,11 +298,11 @@ def _build_block(
     z_min: float,
     z_max: float,
 ):
-    import cadquery as cq
+    from build123d import Align, Box, Pos
 
-    return cq.Workplane("XY", origin=(x_min, y_min, z_min)).box(
-        x_max - x_min, y_max - y_min, z_max - z_min, centered=(False, False, False)
-    )
+    corner = (Align.MIN, Align.MIN, Align.MIN)
+    size = (x_max - x_min, y_max - y_min, z_max - z_min)
+    return Pos(x_min, y_min, z_min) * Box(*size, align=corner)
 
 
 def _validate_parameters(

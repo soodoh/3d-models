@@ -4,14 +4,13 @@ from __future__ import annotations
 
 import unittest
 
-import cadquery as cq
+from build123d import Vector
 
 from print_models.catalog import load_models
+from print_models.gridfinity import FLAT_DECK_CHAMFER_MM
 from print_models.models.gridfinity_spice_jar_holder import (
     GRIDFINITY_PITCH_MM,
     PARAMETERS,
-    STACKING_LIP_ENABLED,
-    TOP_EDGE_CHAMFER_MM,
     _jar_center_x_positions_mm,
     build,
 )
@@ -21,8 +20,8 @@ class GridfinitySpiceJarHolderTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.holder = build()
-        cls.shape = cls.holder.val()
-        cls.bounds = cls.shape.BoundingBox()
+        cls.shape = cls.holder
+        cls.bounds = cls.shape.bounding_box()
 
     def test_catalog_exposes_requested_defaults(self) -> None:
         model = load_models()["gridfinity_spice_jar_holder"]
@@ -35,33 +34,32 @@ class GridfinitySpiceJarHolderTests(unittest.TestCase):
         self.assertEqual(model.PARAMETERS["jar_corner_radius_mm"], 12.0)
         self.assertEqual(model.PARAMETERS["pocket_depth_mm"], 19.0)
         self.assertEqual(model.PARAMETERS["fit_clearance_mm"], 0.75)
-        self.assertFalse(STACKING_LIP_ENABLED)
 
     def test_holder_is_one_printable_three_by_two_module(self) -> None:
-        self.assertEqual(self.holder.solids().size(), 1)
-        self.assertAlmostEqual(self.bounds.xlen, 3.0 * GRIDFINITY_PITCH_MM - 0.5, places=3)
-        self.assertAlmostEqual(self.bounds.ylen, 2.0 * GRIDFINITY_PITCH_MM - 0.5, places=3)
-        self.assertAlmostEqual(self.bounds.zlen, 28.0, places=3)
+        self.assertEqual(len(self.holder.solids()), 1)
+        self.assertAlmostEqual(self.bounds.size.X, 3.0 * GRIDFINITY_PITCH_MM - 0.5, places=3)
+        self.assertAlmostEqual(self.bounds.size.Y, 2.0 * GRIDFINITY_PITCH_MM - 0.5, places=3)
+        self.assertAlmostEqual(self.bounds.size.Z, 28.0, places=3)
 
     def test_flat_deck_replaces_raised_bin_walls(self) -> None:
         top_faces = [
             face
-            for face in self.shape.Faces()
-            if abs(face.BoundingBox().zmin - self.bounds.zmax) < 1e-6
-            and abs(face.BoundingBox().zmax - self.bounds.zmax) < 1e-6
+            for face in self.shape.faces()
+            if abs(face.bounding_box().min.Z - self.bounds.max.Z) < 1e-6
+            and abs(face.bounding_box().max.Z - self.bounds.max.Z) < 1e-6
         ]
-        deck_face = max(top_faces, key=lambda face: face.Area())
-        deck_bounds = deck_face.BoundingBox()
+        deck_face = max(top_faces, key=lambda face: face.area)
+        deck_bounds = deck_face.bounding_box()
 
-        self.assertAlmostEqual(self.bounds.zmax, 4.0 * 7.0, places=3)
+        self.assertAlmostEqual(self.bounds.max.Z, 4.0 * 7.0, places=3)
         self.assertAlmostEqual(
-            deck_bounds.xlen,
-            self.bounds.xlen - 2.0 * TOP_EDGE_CHAMFER_MM,
+            deck_bounds.size.X,
+            self.bounds.size.X - 2.0 * FLAT_DECK_CHAMFER_MM,
             places=3,
         )
         self.assertAlmostEqual(
-            deck_bounds.ylen,
-            self.bounds.ylen - 2.0 * TOP_EDGE_CHAMFER_MM,
+            deck_bounds.size.Y,
+            self.bounds.size.Y - 2.0 * FLAT_DECK_CHAMFER_MM,
             places=3,
         )
 
@@ -77,30 +75,30 @@ class GridfinitySpiceJarHolderTests(unittest.TestCase):
 
     def test_each_socket_has_clearance_and_a_nineteen_mm_depth(self) -> None:
         for center_x_mm in _jar_center_x_positions_mm(unit_width=3, jar_count=2):
-            self.assertFalse(self.shape.isInside(cq.Vector(center_x_mm, 0.0, 27.9), 1e-6))
-            self.assertFalse(self.shape.isInside(cq.Vector(center_x_mm, 0.0, 9.1), 1e-6))
-            self.assertTrue(self.shape.isInside(cq.Vector(center_x_mm, 0.0, 8.9), 1e-6))
+            self.assertFalse(self.shape.is_inside(Vector(center_x_mm, 0.0, 27.9), 1e-6))
+            self.assertFalse(self.shape.is_inside(Vector(center_x_mm, 0.0, 9.1), 1e-6))
+            self.assertTrue(self.shape.is_inside(Vector(center_x_mm, 0.0, 8.9), 1e-6))
 
             cleared_half_width_mm = (
                 PARAMETERS["jar_width_mm"] / 2.0 + PARAMETERS["fit_clearance_mm"]
             )
             self.assertFalse(
-                self.shape.isInside(
-                    cq.Vector(center_x_mm + cleared_half_width_mm - 0.1, 0.0, 27.9),
+                self.shape.is_inside(
+                    Vector(center_x_mm + cleared_half_width_mm - 0.1, 0.0, 27.9),
                     1e-6,
                 )
             )
             self.assertTrue(
-                self.shape.isInside(
-                    cq.Vector(center_x_mm + cleared_half_width_mm + 0.1, 0.0, 27.9),
+                self.shape.is_inside(
+                    Vector(center_x_mm + cleared_half_width_mm + 0.1, 0.0, 27.9),
                     1e-6,
                 )
             )
 
     def test_rounded_corner_profile_preserves_corner_material(self) -> None:
         center_x_mm = _jar_center_x_positions_mm(unit_width=3, jar_count=2)[0]
-        self.assertTrue(self.shape.isInside(cq.Vector(center_x_mm + 27.0, 27.0, 27.9), 1e-6))
-        self.assertFalse(self.shape.isInside(cq.Vector(center_x_mm + 20.0, 20.0, 27.9), 1e-6))
+        self.assertTrue(self.shape.is_inside(Vector(center_x_mm + 27.0, 27.0, 27.9), 1e-6))
+        self.assertFalse(self.shape.is_inside(Vector(center_x_mm + 20.0, 20.0, 27.9), 1e-6))
 
     def test_rejects_geometry_that_breaks_fit_policy(self) -> None:
         with self.assertRaisesRegex(ValueError, "3x2 Gridfinity footprint"):

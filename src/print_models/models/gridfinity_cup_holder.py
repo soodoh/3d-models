@@ -50,10 +50,9 @@ def build(
 ):
     """Build a filled Gridfinity holder and subtract an upright cup-shaped socket."""
     from print_models.gridfinity import (
-        BIN_CLEARANCE_MM,
         BIN_FLOOR_Z,
-        GRID_MM,
         HEIGHT_UNIT_MM,
+        bin_interior_size,
         gridfinity_deck,
     )
 
@@ -89,9 +88,7 @@ def build(
         )
         + radial_clearance_mm
     )
-    minimum_inner_span = (
-        min(unit_width, unit_depth) * GRID_MM - BIN_CLEARANCE_MM - 2.0 * wall_thickness_mm
-    )
+    minimum_inner_span = min(bin_interior_size(unit_width, unit_depth, wall_thickness_mm))
     if opening_diameter + 2.0 * MINIMUM_DECK_RING_MM > minimum_inner_span:
         raise ValueError(
             f"The {opening_diameter:g} mm pocket opening does not leave a "

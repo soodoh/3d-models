@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import math
 
-from print_models.models.gridfinity_box import FractionalDividerGridfinityBox
-
 NAME = "gridfinity_oxo_angled_jigger"
+CAD_LIBRARY = "build123d"
 DESCRIPTION = (
     "Upright 2x2 Gridfinity cradle for an OXO SteeL angled measuring jigger with "
     "photo-smoothed, scan-informed nested frustums and an angled transition."
@@ -34,10 +33,8 @@ PRINT_NOTES = (
     "floor. Bottom dimensions and fit clearance remain exposed for physical fit tuning."
 )
 
-GRIDFINITY_HEIGHT_UNIT_MM = 7.0
 MINIMUM_CAVITY_FLOOR_MM = 2.0
 MINIMUM_DECK_RING_MM = 2.0
-BOOLEAN_OVERLAP_MM = 0.1
 SCAN_REFERENCE_HEIGHT_MM = 53.0
 SCAN_REFERENCE_BOTTOM_WIDTH_MM = 34.716
 SCAN_REFERENCE_BOTTOM_LENGTH_MM = 37.303
@@ -244,8 +241,12 @@ def build(
     wall_thickness_mm: float = 1.0,
 ):
     """Build a filled Gridfinity cradle and subtract an upright jigger socket."""
-    import cadquery as cq
-    from cqgridfinity import GR_BASE_HEIGHT, GR_FLOOR
+    from print_models.gridfinity import (
+        BIN_FLOOR_Z,
+        HEIGHT_UNIT_MM,
+        bin_interior_size,
+        gridfinity_deck,
+    )
 
     _validate_parameters(
         unit_width=unit_width,
@@ -261,29 +262,15 @@ def build(
         wall_thickness_mm=wall_thickness_mm,
     )
 
-    box = FractionalDividerGridfinityBox(
-        unit_width=unit_width,
-        unit_depth=unit_depth,
-        unit_height=unit_height,
-        horizontal_specs=(),
-        vertical_specs=(),
-        wall_thickness_mm=wall_thickness_mm,
-        divider_thickness_mm=1.2,
-        scoops=False,
-        lip_enabled=True,
-    ).render()
-    bounding_box = box.val().BoundingBox()
-    floor_top_z = GR_BASE_HEIGHT + GR_FLOOR
-    deck_top_z = unit_height * GRIDFINITY_HEIGHT_UNIT_MM
+    deck_top_z = unit_height * HEIGHT_UNIT_MM
     cavity_bottom_z = deck_top_z - pocket_depth_mm
-    if cavity_bottom_z - floor_top_z < MINIMUM_CAVITY_FLOOR_MM:
+    if cavity_bottom_z - BIN_FLOOR_Z < MINIMUM_CAVITY_FLOOR_MM:
         raise ValueError(
             "unit_height is too short for pocket_depth_mm while preserving a "
             f"{MINIMUM_CAVITY_FLOOR_MM:g} mm cavity floor."
         )
 
-    inner_width = bounding_box.xlen - 2.0 * wall_thickness_mm
-    inner_depth = bounding_box.ylen - 2.0 * wall_thickness_mm
+    inner_width, inner_depth = bin_interior_size(unit_width, unit_depth, wall_thickness_mm)
     opening_width_mm, opening_length_mm = _opening_dimensions_at_height(
         height_mm=pocket_depth_mm,
         jigger_height_mm=jigger_height_mm,
@@ -313,14 +300,7 @@ def build(
         top_length_mm=top_length_mm,
         fit_clearance_mm=fit_clearance_mm,
     )
-    fill_bottom_z = floor_top_z - BOOLEAN_OVERLAP_MM
-    fill_height = deck_top_z - fill_bottom_z
-    insert_fill = (
-        cq.Workplane("XY")
-        .box(inner_width, inner_depth, fill_height)
-        .translate((0.0, 0.0, fill_bottom_z + fill_height / 2.0))
-    )
-    return box.union(insert_fill).cut(cutter).clean()
+    return gridfinity_deck(unit_width, unit_depth, unit_height, wall=wall_thickness_mm) - cutter
 
 
 def _build_angled_jigger_cutter(
@@ -334,26 +314,11 @@ def _build_angled_jigger_cutter(
     fit_clearance_mm: float,
 ):
     """Loft convex, periodic sections that retain the scan-derived frustum angles."""
-    import cadquery as cq
+    from build123d import Edge, loft, make_face
 
     height_scale = jigger_height_mm / SCAN_REFERENCE_HEIGHT_MM
-    first_reference_height, first_reference_points = SCAN_PROFILE_SECTIONS[0]
-    first_height = first_reference_height * height_scale
-    first_points = _scaled_profile_points(
-        height_mm=first_height,
-        reference_points=first_reference_points,
-        jigger_height_mm=jigger_height_mm,
-        estimated_bottom_width_mm=estimated_bottom_width_mm,
-        bottom_length_mm=bottom_length_mm,
-        top_width_mm=top_width_mm,
-        top_length_mm=top_length_mm,
-        fit_clearance_mm=fit_clearance_mm,
-    )
-    workplane = cq.Workplane("XY", origin=(0.0, 0.0, cavity_bottom_z + first_height)).spline(
-        first_points, periodic=True, makeWire=True
-    )
-    previous_height = first_height
-    for reference_height, reference_points in SCAN_PROFILE_SECTIONS[1:]:
+    sections = []
+    for reference_height, reference_points in SCAN_PROFILE_SECTIONS:
         height = reference_height * height_scale
         points = _scaled_profile_points(
             height_mm=height,
@@ -365,11 +330,11 @@ def _build_angled_jigger_cutter(
             top_length_mm=top_length_mm,
             fit_clearance_mm=fit_clearance_mm,
         )
-        workplane = workplane.workplane(offset=height - previous_height).spline(
-            points, periodic=True, makeWire=True
+        outline = Edge.make_spline(
+            [(x, y, cavity_bottom_z + height) for x, y in points], periodic=True
         )
-        previous_height = height
-    return workplane.loft(combine=True, ruled=True).clean()
+        sections.append(make_face(outline))
+    return loft(sections, ruled=True)
 
 
 def _opening_dimensions_at_height(
