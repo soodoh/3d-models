@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    import cadquery as cq
+    from build123d import Edge, Part
 
 Point2D = tuple[float, float]
 
@@ -15,15 +15,13 @@ def build_smooth_revolved_cutter(
     axis_z: float,
     profile_points: tuple[Point2D, ...],
     fit_clearance_mm: float,
-) -> cq.Workplane:
+) -> Part:
     """Revolve a smooth axial-radius profile with radial and end clearance."""
-    import cadquery as cq
+    from build123d import Axis, Polyline, Pos, make_face, revolve
 
     cutter_profile_points = tuple(
         (axial_position, radius + fit_clearance_mm) for axial_position, radius in profile_points
     )
-    profile_tangents = monotone_profile_tangents(cutter_profile_points)
-    profile_parameters = tuple(axial_position for axial_position, _ in cutter_profile_points)
     object_start_x = cutter_profile_points[0][0]
     object_end_x = cutter_profile_points[-1][0]
     cutter_start_x = object_start_x - fit_clearance_mm
@@ -31,23 +29,28 @@ def build_smooth_revolved_cutter(
     bottom_radius = cutter_profile_points[0][1]
     top_radius = cutter_profile_points[-1][1]
 
-    profile = (
-        cq.Workplane("XZ")
-        .moveTo(cutter_start_x, 0.0)
-        .lineTo(cutter_start_x, bottom_radius)
-        .lineTo(object_start_x, bottom_radius)
-        .spline(
-            cutter_profile_points[1:],
-            tangents=profile_tangents,
-            parameters=profile_parameters,
-            scale=False,
-            includeCurrent=True,
-        )
-        .lineTo(cutter_end_x, top_radius)
-        .lineTo(cutter_end_x, 0.0)
-        .close()
+    outline = Polyline(
+        (object_end_x, 0.0, top_radius),
+        (cutter_end_x, 0.0, top_radius),
+        (cutter_end_x, 0.0, 0.0),
+        (cutter_start_x, 0.0, 0.0),
+        (cutter_start_x, 0.0, bottom_radius),
+        (object_start_x, 0.0, bottom_radius),
     )
-    return profile.revolve(360.0, (0.0, 0.0), (1.0, 0.0)).translate((0.0, 0.0, axis_z))
+    profile = make_face([smooth_profile_edge(cutter_profile_points), outline])
+    return Pos(0.0, 0.0, axis_z) * revolve(profile, Axis.X)
+
+
+def smooth_profile_edge(profile_points: tuple[Point2D, ...]) -> Edge:
+    """Interpolate a profile in the XZ plane, with X as the axis and Z as the radius."""
+    from build123d import Edge
+
+    return Edge.make_spline(
+        [(axial_position, 0.0, radius) for axial_position, radius in profile_points],
+        tangents=[(run, 0.0, rise) for run, rise in monotone_profile_tangents(profile_points)],
+        parameters=[axial_position for axial_position, _ in profile_points],
+        scale=False,
+    )
 
 
 def monotone_profile_tangents(

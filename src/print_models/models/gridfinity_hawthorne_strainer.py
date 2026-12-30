@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from print_models.models.gridfinity_box import FractionalDividerGridfinityBox
-
 NAME = "gridfinity_hawthorne_strainer"
+CAD_LIBRARY = "build123d"
 DESCRIPTION = (
     "Spring-side-down 3x4 Gridfinity cradle with a photo-traced Hawthorne-strainer "
     "silhouette, deep spring well, and shallow handle track."
@@ -31,7 +30,6 @@ PRINT_NOTES = (
     "Gridfinity box with 1 mm fit clearance."
 )
 
-GRIDFINITY_HEIGHT_UNIT_MM = 7.0
 MINIMUM_CAVITY_FLOOR_MM = 2.0
 MINIMUM_DECK_RING_MM = 2.0
 BOOLEAN_OVERLAP_MM = 0.1
@@ -57,7 +55,12 @@ def build(
     wall_thickness_mm: float = 1.0,
 ):
     """Build a filled Gridfinity cradle with a traced spring well and handle track."""
-    from cqgridfinity import GR_BASE_HEIGHT, GR_FLOOR
+    from print_models.gridfinity import (
+        BIN_FLOOR_Z,
+        HEIGHT_UNIT_MM,
+        bin_interior_size,
+        gridfinity_deck,
+    )
 
     _validate_parameters(
         unit_width=unit_width,
@@ -73,39 +76,23 @@ def build(
         wall_thickness_mm=wall_thickness_mm,
     )
 
-    floor_top_z = GR_BASE_HEIGHT + GR_FLOOR
-    deck_top_z = unit_height * GRIDFINITY_HEIGHT_UNIT_MM
+    deck_top_z = unit_height * HEIGHT_UNIT_MM
     head_pocket_bottom_z = deck_top_z - pocket_depth_mm
-    if head_pocket_bottom_z - floor_top_z < MINIMUM_CAVITY_FLOOR_MM:
+    if head_pocket_bottom_z - BIN_FLOOR_Z < MINIMUM_CAVITY_FLOOR_MM:
         raise ValueError(
             "unit_height is too short for pocket_depth_mm while preserving a "
             f"{MINIMUM_CAVITY_FLOOR_MM:g} mm cavity floor."
         )
 
-    box = FractionalDividerGridfinityBox(
-        unit_width=unit_width,
-        unit_depth=unit_depth,
-        unit_height=unit_height,
-        horizontal_specs=(),
-        vertical_specs=(),
-        wall_thickness_mm=wall_thickness_mm,
-        divider_thickness_mm=1.2,
-        scoops=False,
-        lip_enabled=True,
-    ).render()
-    bounding_box = box.val().BoundingBox()
-    inner_x_min = bounding_box.xmin + wall_thickness_mm
-    inner_x_max = bounding_box.xmax - wall_thickness_mm
-    inner_y_min = bounding_box.ymin + wall_thickness_mm
-    inner_y_max = bounding_box.ymax - wall_thickness_mm
+    inner_width, inner_depth = bin_interior_size(unit_width, unit_depth, wall_thickness_mm)
 
     cleared_width = widest_width_mm + 2.0 * fit_clearance_mm
     cleared_length = overall_length_mm + 2.0 * fit_clearance_mm
-    if cleared_width + 2.0 * MINIMUM_DECK_RING_MM > inner_x_max - inner_x_min:
+    if cleared_width + 2.0 * MINIMUM_DECK_RING_MM > inner_width:
         raise ValueError(
             "The strainer pocket does not leave a safe deck ring in the selected width."
         )
-    if cleared_length + 2.0 * MINIMUM_DECK_RING_MM > inner_y_max - inner_y_min:
+    if cleared_length + 2.0 * MINIMUM_DECK_RING_MM > inner_depth:
         raise ValueError(
             "The strainer cutout does not leave a safe deck ring in the selected depth."
         )
@@ -119,15 +106,7 @@ def build(
         handle_pocket_depth_mm=handle_pocket_depth_mm,
         fit_clearance_mm=fit_clearance_mm,
     )
-    insert_fill = _build_block(
-        x_min=inner_x_min,
-        x_max=inner_x_max,
-        y_min=inner_y_min,
-        y_max=inner_y_max,
-        z_min=floor_top_z - BOOLEAN_OVERLAP_MM,
-        z_max=deck_top_z,
-    )
-    return box.union(insert_fill).cut(cutter).clean()
+    return gridfinity_deck(unit_width, unit_depth, unit_height, wall=wall_thickness_mm) - cutter
 
 
 def _build_spring_side_down_cutter(
@@ -160,7 +139,7 @@ def _build_spring_side_down_cutter(
         fit_clearance_mm=fit_clearance_mm,
         include_handle=False,
     )
-    return silhouette.union(head).clean()
+    return silhouette + head
 
 
 def _build_profile_cutter(
@@ -174,7 +153,7 @@ def _build_profile_cutter(
     include_handle: bool,
 ):
     """Extrude the symmetric photo-estimated outer silhouette or only its broad head."""
-    import cadquery as cq
+    from build123d import Vector, extrude, make_face
 
     profile_scale = overall_length_mm / REFERENCE_PROFILE_LENGTH_MM
     object_start_y = -overall_length_mm / 2.0
@@ -193,60 +172,59 @@ def _build_profile_cutter(
     crown_control_half_width = widest_width_mm * (42.0 / 99.0) + fit_clearance_mm
     crown_top_control_half_width = widest_width_mm * (28.0 / 99.0) + fit_clearance_mm
 
-    vector = cq.Vector
     upper_segments = [
         [
-            vector(handle_half_width, straight_end_y, bottom_z),
-            vector(handle_half_width, object_start_y + 53.5 * profile_scale, bottom_z),
-            vector(widest_half_width, object_start_y + 80.5 * profile_scale, bottom_z),
-            vector(widest_half_width, widest_start_y, bottom_z),
+            Vector(handle_half_width, straight_end_y, bottom_z),
+            Vector(handle_half_width, object_start_y + 53.5 * profile_scale, bottom_z),
+            Vector(widest_half_width, object_start_y + 80.5 * profile_scale, bottom_z),
+            Vector(widest_half_width, widest_start_y, bottom_z),
         ],
         [
-            vector(widest_half_width, widest_start_y, bottom_z),
-            vector(widest_half_width, widest_end_y, bottom_z),
+            Vector(widest_half_width, widest_start_y, bottom_z),
+            Vector(widest_half_width, widest_end_y, bottom_z),
         ],
         [
-            vector(widest_half_width, widest_end_y, bottom_z),
-            vector(widest_half_width, object_start_y + 111.5 * profile_scale, bottom_z),
-            vector(
+            Vector(widest_half_width, widest_end_y, bottom_z),
+            Vector(widest_half_width, object_start_y + 111.5 * profile_scale, bottom_z),
+            Vector(
                 shoulder_half_width,
                 object_start_y + 113.5 * profile_scale,
                 bottom_z,
             ),
-            vector(shoulder_half_width, crown_start_y, bottom_z),
+            Vector(shoulder_half_width, crown_start_y, bottom_z),
         ],
         [
-            vector(shoulder_half_width, crown_start_y, bottom_z),
-            vector(crown_control_half_width, object_start_y + 115.5 * profile_scale, bottom_z),
-            vector(crown_top_control_half_width, cleared_end_y, bottom_z),
-            vector(0.0, cleared_end_y, bottom_z),
+            Vector(shoulder_half_width, crown_start_y, bottom_z),
+            Vector(crown_control_half_width, object_start_y + 115.5 * profile_scale, bottom_z),
+            Vector(crown_top_control_half_width, cleared_end_y, bottom_z),
+            Vector(0.0, cleared_end_y, bottom_z),
         ],
     ]
     if include_handle:
         right_segments = [
             [
-                vector(0.0, cleared_start_y, bottom_z),
-                vector(handle_half_width * 0.53, cleared_start_y, bottom_z),
-                vector(handle_half_width, object_start_y + 6.5 * profile_scale, bottom_z),
-                vector(handle_half_width, tip_end_y, bottom_z),
+                Vector(0.0, cleared_start_y, bottom_z),
+                Vector(handle_half_width * 0.53, cleared_start_y, bottom_z),
+                Vector(handle_half_width, object_start_y + 6.5 * profile_scale, bottom_z),
+                Vector(handle_half_width, tip_end_y, bottom_z),
             ],
             [
-                vector(handle_half_width, tip_end_y, bottom_z),
-                vector(handle_half_width, straight_end_y, bottom_z),
+                Vector(handle_half_width, tip_end_y, bottom_z),
+                Vector(handle_half_width, straight_end_y, bottom_z),
             ],
             *upper_segments,
         ]
     else:
         right_segments = [
             [
-                vector(0.0, straight_end_y, bottom_z),
-                vector(handle_half_width, straight_end_y, bottom_z),
+                Vector(0.0, straight_end_y, bottom_z),
+                Vector(handle_half_width, straight_end_y, bottom_z),
             ],
             *upper_segments,
         ]
 
     def mirrored(point):
-        return vector(-point.x, point.y, point.z)
+        return Vector(-point.X, point.Y, point.Z)
 
     edges = []
     for segment in right_segments:
@@ -254,42 +232,16 @@ def _build_profile_cutter(
     for segment in reversed(right_segments):
         edges.append(_profile_edge([mirrored(point) for point in reversed(segment)]))
 
-    wire = cq.Wire.assembleEdges(edges)
-    solid = cq.Solid.extrudeLinear(wire, [], vector(0.0, 0.0, top_z - bottom_z))
-    return cq.Workplane(obj=solid)
+    return extrude(make_face(edges), amount=top_z - bottom_z, dir=(0.0, 0.0, 1.0))
 
 
 def _profile_edge(points):
     """Build one straight or cubic-Bezier edge from ordered profile control points."""
-    import cadquery as cq
+    from build123d import Edge
 
     if len(points) == 2:
-        return cq.Edge.makeLine(points[0], points[1])
-    return cq.Edge.makeBezier(points)
-
-
-def _build_block(
-    *,
-    x_min: float,
-    x_max: float,
-    y_min: float,
-    y_max: float,
-    z_min: float,
-    z_max: float,
-):
-    import cadquery as cq
-
-    return (
-        cq.Workplane("XY")
-        .box(x_max - x_min, y_max - y_min, z_max - z_min)
-        .translate(
-            (
-                (x_min + x_max) / 2.0,
-                (y_min + y_max) / 2.0,
-                (z_min + z_max) / 2.0,
-            )
-        )
-    )
+        return Edge.make_line(points[0], points[1])
+    return Edge.make_bezier(*points)
 
 
 def _validate_parameters(

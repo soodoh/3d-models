@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import unittest
 
+from build123d import Vector
+
 from print_models.catalog import load_models
+from print_models.models._side_laid_profile import smooth_profile_edge
 from print_models.models.gridfinity_small_snifter import (
     PARAMETERS,
     _build_small_snifter_cutter,
@@ -88,23 +91,9 @@ class SmallSnifterProfileTests(unittest.TestCase):
         self.assertAlmostEqual(rim_tangent, previous_tangent)
 
     def test_single_smooth_profile_does_not_overshoot_anchor_diameters(self) -> None:
-        import cadquery as cq
-
-        profile_parameters = tuple(axial_position for axial_position, _ in self.profile_points)
-        profile_edge = (
-            cq.Workplane("XZ")
-            .moveTo(*self.profile_points[0])
-            .spline(
-                self.profile_points[1:],
-                tangents=self.profile_tangents,
-                parameters=profile_parameters,
-                scale=False,
-                includeCurrent=True,
-            )
-            .val()
-        )
+        profile_edge = smooth_profile_edge(self.profile_points)
         sample_parameters = tuple(index / 1000 for index in range(1001))
-        sampled_radii = tuple(point.z for point in profile_edge.positions(sample_parameters))
+        sampled_radii = tuple(point.Z for point in profile_edge.positions(sample_parameters))
 
         self.assertAlmostEqual(min(sampled_radii), 15.0, places=6)
         self.assertAlmostEqual(max(sampled_radii), 24.5, places=5)
@@ -115,50 +104,44 @@ class SmallSnifterProfileTests(unittest.TestCase):
             fit_clearance_mm=1.0,
             **self.parameters,
         )
-        bounding_box = cutter.val().BoundingBox()
+        bounding_box = cutter.bounding_box()
 
-        self.assertAlmostEqual(bounding_box.xlen, 87.0, places=3)
-        self.assertAlmostEqual(bounding_box.ylen, 51.0, places=3)
-        self.assertAlmostEqual(bounding_box.zlen, 51.0, places=3)
+        self.assertAlmostEqual(bounding_box.size.X, 87.0, places=3)
+        self.assertAlmostEqual(bounding_box.size.Y, 51.0, places=3)
+        self.assertAlmostEqual(bounding_box.size.Z, 51.0, places=3)
 
 
 class SmallSnifterGeometryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.cradle = build()
-        cls.shape = cls.cradle.val()
+        cls.shape = cls.cradle
 
     def test_cradle_preserves_three_by_two_four_unit_envelope(self) -> None:
-        bounding_box = self.shape.BoundingBox()
+        bounding_box = self.shape.bounding_box()
 
-        self.assertAlmostEqual(bounding_box.xlen, 125.5, places=3)
-        self.assertAlmostEqual(bounding_box.ylen, 83.5, places=3)
-        self.assertAlmostEqual(bounding_box.zlen, 31.8, places=3)
-        self.assertEqual(len(self.cradle.solids().vals()), 1)
+        self.assertAlmostEqual(bounding_box.size.X, 125.5, places=3)
+        self.assertAlmostEqual(bounding_box.size.Y, 83.5, places=3)
+        self.assertAlmostEqual(bounding_box.size.Z, 31.8, places=3)
+        self.assertEqual(len(self.cradle.solids()), 1)
 
     def test_cutout_keeps_material_below_its_floor(self) -> None:
-        import cadquery as cq
-
-        self.assertTrue(self.shape.isInside(cq.Vector(16.5, 0.0, 9.5), 1e-6))
-        self.assertFalse(self.shape.isInside(cq.Vector(16.5, 0.0, 10.5), 1e-6))
+        self.assertTrue(self.shape.is_inside(Vector(16.5, 0.0, 9.5), 1e-6))
+        self.assertFalse(self.shape.is_inside(Vector(16.5, 0.0, 10.5), 1e-6))
 
     def test_cutout_follows_widest_and_neck_sections(self) -> None:
-        import cadquery as cq
-
         deck_z = 27.9
-        self.assertFalse(self.shape.isInside(cq.Vector(16.5, 24.0, deck_z), 1e-6))
-        self.assertTrue(self.shape.isInside(cq.Vector(16.5, 26.0, deck_z), 1e-6))
-        self.assertFalse(self.shape.isInside(cq.Vector(-20.0, 14.0, deck_z), 1e-6))
-        self.assertTrue(self.shape.isInside(cq.Vector(-20.0, 16.0, deck_z), 1e-6))
+        self.assertFalse(self.shape.is_inside(Vector(16.5, 24.0, deck_z), 1e-6))
+        self.assertTrue(self.shape.is_inside(Vector(16.5, 26.0, deck_z), 1e-6))
+        self.assertFalse(self.shape.is_inside(Vector(-20.0, 14.0, deck_z), 1e-6))
+        self.assertTrue(self.shape.is_inside(Vector(-20.0, 16.0, deck_z), 1e-6))
 
     def test_compact_cutout_keeps_material_at_both_ends(self) -> None:
-        import cadquery as cq
-
         deck_z = 27.9
-        self.assertFalse(self.shape.isInside(cq.Vector(-43.0, 0.0, deck_z), 1e-6))
-        self.assertTrue(self.shape.isInside(cq.Vector(-46.0, 0.0, deck_z), 1e-6))
-        self.assertFalse(self.shape.isInside(cq.Vector(43.0, 0.0, deck_z), 1e-6))
-        self.assertTrue(self.shape.isInside(cq.Vector(46.0, 0.0, deck_z), 1e-6))
+        self.assertFalse(self.shape.is_inside(Vector(-43.0, 0.0, deck_z), 1e-6))
+        self.assertTrue(self.shape.is_inside(Vector(-46.0, 0.0, deck_z), 1e-6))
+        self.assertFalse(self.shape.is_inside(Vector(43.0, 0.0, deck_z), 1e-6))
+        self.assertTrue(self.shape.is_inside(Vector(46.0, 0.0, deck_z), 1e-6))
 
     def test_rejects_a_pocket_that_leaves_an_unsafe_floor(self) -> None:
         with self.assertRaisesRegex(ValueError, "preserving a 2 mm cavity floor"):

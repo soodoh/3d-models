@@ -17,6 +17,7 @@ from typing import NamedTuple
 
 from build123d import (
     Align,
+    Axis,
     Box,
     Circle,
     Edge,
@@ -28,6 +29,7 @@ from build123d import (
     Rectangle,
     RectangleRounded,
     ShapeList,
+    chamfer,
     extrude,
     fillet,
 )
@@ -60,6 +62,8 @@ MINIMUM_WALL_MM = 0.5
 MAXIMUM_WALL_MM = 2.5
 
 DECK_OVERLAP_MM = 0.1
+FLAT_DECK_CORNER_RADIUS_MM = 4.0
+FLAT_DECK_CHAMFER_MM = 0.8
 
 BASEPLATE_HEIGHT_MM = 4.75
 BASEPLATE_POCKET_MM = 42.2
@@ -120,7 +124,7 @@ def gridfinity_bin(
     )
     cavity = _cavity(outer, wall, top_z, lip=lip)
     if solid:
-        return body - (cavity & _block(outer, fill_z, top_z - fill_z))
+        return body - (cavity & block(outer, fill_z, top_z - fill_z))
 
     inner = (outer[0] - 2 * wall, outer[1] - 2 * wall)
     walls = [
@@ -156,12 +160,27 @@ def gridfinity_deck(columns: int, rows: int, height_units: int, *, wall: float =
     """
     fill_z = height_units * HEIGHT_UNIT_MM
     fill_bottom_z = BIN_FLOOR_Z - DECK_OVERLAP_MM
-    inner = (
+    return gridfinity_bin(columns, rows, height_units, wall=wall) + block(
+        bin_interior_size(columns, rows, wall), fill_bottom_z, fill_z - fill_bottom_z
+    )
+
+
+def gridfinity_flat_deck(columns: int, rows: int, height_units: int, *, wall: float = 1.0) -> Part:
+    """Build a solid module with a flat, chamfered top and no stacking lip."""
+    outer = (columns * GRID_MM - BIN_CLEARANCE_MM, rows * GRID_MM - BIN_CLEARANCE_MM)
+    top_z = height_units * HEIGHT_UNIT_MM
+    deck_bottom_z = BIN_FLOOR_Z - DECK_OVERLAP_MM
+    deck = _prism(outer, FLAT_DECK_CORNER_RADIUS_MM, deck_bottom_z, top_z - deck_bottom_z)
+    deck = chamfer(deck.faces().sort_by(Axis.Z)[-1].edges(), FLAT_DECK_CHAMFER_MM)
+    base = gridfinity_bin(columns, rows, height_units, wall=wall, lip=False, solid=True)
+    return (base & block(outer, 0.0, BIN_FLOOR_Z + DECK_OVERLAP_MM)) + deck
+
+
+def bin_interior_size(columns: int, rows: int, wall: float) -> tuple[float, float]:
+    """Return the width and depth between the inside faces of a bin's walls."""
+    return (
         columns * GRID_MM - BIN_CLEARANCE_MM - 2 * wall,
         rows * GRID_MM - BIN_CLEARANCE_MM - 2 * wall,
-    )
-    return gridfinity_bin(columns, rows, height_units, wall=wall) + _block(
-        inner, fill_bottom_z, fill_z - fill_bottom_z
     )
 
 
@@ -189,7 +208,8 @@ def _prism(size: tuple[float, float], radius: float, z: float, height: float) ->
     return extrude(Pos(0, 0, z) * RectangleRounded(*size, radius), amount=height)
 
 
-def _block(size: tuple[float, float], z: float, height: float) -> Part:
+def block(size: tuple[float, float], z: float, height: float) -> Part:
+    """Build a box centered in X and Y with its bottom at ``z``."""
     return Pos(0, 0, z) * Box(*size, height, align=_ON_FLOOR)
 
 
@@ -279,7 +299,7 @@ def _swap_xy(wall: _WallBox) -> _WallBox:
 
 
 def _wall_block(wall: _WallBox, fill_z: float) -> Part:
-    return Pos(wall.x, wall.y, 0) * _block(
+    return Pos(wall.x, wall.y, 0) * block(
         (wall.width, wall.depth), BIN_FLOOR_Z, fill_z - BIN_FLOOR_Z
     )
 
@@ -298,7 +318,7 @@ def _scoop(
     )
     if not lip:
         return [ramp]
-    strip = Pos(0, -inner[1] / 2, 0) * _block(
+    strip = Pos(0, -inner[1] / 2, 0) * block(
         (inner[0], 2 * overhang), BIN_FLOOR_Z, fill_z - BIN_FLOOR_Z
     )
     return [ramp, strip]

@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from print_models.models.gridfinity_box import FractionalDividerGridfinityBox
-
 NAME = "gridfinity_oxo_cocktail_strainer"
+CAD_LIBRARY = "build123d"
 DESCRIPTION = "Face-down OXO cocktail-strainer holder with a straight 18 mm pocket and 4U walls."
 PARAMETERS = {
     "unit_width": 5,
@@ -35,7 +34,6 @@ PRINT_NOTES = (
     "holder remains entirely within the normal 4U Gridfinity height and has no elevated supports."
 )
 
-GRIDFINITY_HEIGHT_UNIT_MM = 7.0
 MINIMUM_CAVITY_FLOOR_MM = 2.0
 BOOLEAN_OVERLAP_MM = 0.2
 HANDLE_PROFILE_OVERLAP_MM = 1.0
@@ -63,7 +61,12 @@ def build(
     wall_thickness_mm: float = 1.0,
 ):
     """Build one straight-walled face-down silhouette pocket in a filled 4U box."""
-    from cqgridfinity import GR_BASE_HEIGHT, GR_FLOOR
+    from print_models.gridfinity import (
+        BIN_FLOOR_Z,
+        HEIGHT_UNIT_MM,
+        bin_interior_size,
+        gridfinity_bin,
+    )
 
     _validate_parameters(
         unit_width=unit_width,
@@ -86,31 +89,17 @@ def build(
         wall_thickness_mm=wall_thickness_mm,
     )
 
-    floor_top_z = GR_BASE_HEIGHT + GR_FLOOR
-    deck_top_z = unit_height * GRIDFINITY_HEIGHT_UNIT_MM
+    deck_top_z = unit_height * HEIGHT_UNIT_MM
     pocket_bottom_z = deck_top_z - pocket_depth_mm
-    if pocket_bottom_z - floor_top_z < MINIMUM_CAVITY_FLOOR_MM:
+    if pocket_bottom_z - BIN_FLOOR_Z < MINIMUM_CAVITY_FLOOR_MM:
         raise ValueError(
             "unit_height is too short for pocket_depth_mm while preserving a "
             f"{MINIMUM_CAVITY_FLOOR_MM:g} mm cavity floor."
         )
 
-    box = FractionalDividerGridfinityBox(
-        unit_width=unit_width,
-        unit_depth=unit_depth,
-        unit_height=unit_height,
-        horizontal_specs=(),
-        vertical_specs=(),
-        wall_thickness_mm=wall_thickness_mm,
-        divider_thickness_mm=1.2,
-        scoops=False,
-        lip_enabled=True,
-    ).render()
-    bounding_box = box.val().BoundingBox()
-    inner_x_min = bounding_box.xmin + wall_thickness_mm
-    inner_x_max = bounding_box.xmax - wall_thickness_mm
-    inner_y_min = bounding_box.ymin + wall_thickness_mm
-    inner_y_max = bounding_box.ymax - wall_thickness_mm
+    inner_width, inner_depth = bin_interior_size(unit_width, unit_depth, wall_thickness_mm)
+    inner_x_min, inner_x_max = -inner_width / 2.0, inner_width / 2.0
+    inner_y_min, inner_y_max = -inner_depth / 2.0, inner_depth / 2.0
 
     raw_cutter = _build_face_down_pocket_cutter(
         pocket_bottom_z=pocket_bottom_z,
@@ -141,10 +130,11 @@ def build(
         x_max=inner_x_max,
         y_min=inner_y_min,
         y_max=inner_y_max,
-        z_min=floor_top_z - BOOLEAN_OVERLAP_MM,
+        z_min=BIN_FLOOR_Z - BOOLEAN_OVERLAP_MM,
         z_max=deck_top_z,
     )
-    return box.union(insert_fill).cut(cutter).clean()
+    holder = gridfinity_bin(unit_width, unit_depth, unit_height, wall=wall_thickness_mm)
+    return holder + insert_fill - cutter
 
 
 def _build_face_down_pocket_cutter(
@@ -164,7 +154,7 @@ def _build_face_down_pocket_cutter(
     fit_clearance_mm: float,
 ):
     """Extrude the complete insertion silhouette with no undercuts or stepped floors."""
-    import cadquery as cq
+    from build123d import Circle, Pos, extrude
 
     object_start_x = -overall_length_mm / 2.0
     object_end_x = overall_length_mm / 2.0
@@ -175,10 +165,9 @@ def _build_face_down_pocket_cutter(
     wide_handle_end_x = object_start_x + wide_handle_length_mm
     cutter_top_z = deck_top_z + BOOLEAN_OVERLAP_MM
 
-    bowl = (
-        cq.Workplane("XY", origin=(bowl_center_x, 0.0, pocket_bottom_z))
-        .circle(strainer_radius_mm + fit_clearance_mm)
-        .extrude(cutter_top_z - pocket_bottom_z)
+    bowl = extrude(
+        Pos(bowl_center_x, 0.0, pocket_bottom_z) * Circle(strainer_radius_mm + fit_clearance_mm),
+        amount=cutter_top_z - pocket_bottom_z,
     )
     wide_handle = _build_wide_handle_cutter(
         start_x=object_start_x,
@@ -213,7 +202,7 @@ def _build_face_down_pocket_cutter(
         top_z=cutter_top_z,
         fit_clearance_mm=fit_clearance_mm,
     )
-    return bowl.union(wide_handle).union(finger_scoops).union(small_handle).union(tip_loop).clean()
+    return bowl + [wide_handle, finger_scoops, small_handle, tip_loop]
 
 
 def _position_plan_cutter(
@@ -226,20 +215,18 @@ def _position_plan_cutter(
     inner_y_max: float,
 ):
     """Rotate and center the cleared insertion silhouette in the Gridfinity interior."""
-    rotated_cutter = cutter.rotate(
-        (0.0, 0.0, 0.0),
-        (0.0, 0.0, 1.0),
-        rotation_degrees,
-    )
-    rotated_bounds = rotated_cutter.val().BoundingBox()
+    from build123d import Pos, Rot
+
+    rotated_cutter = Rot(0.0, 0.0, rotation_degrees) * cutter
+    rotated_bounds = rotated_cutter.bounding_box()
     available_width = inner_x_max - inner_x_min
     available_depth = inner_y_max - inner_y_min
-    if rotated_bounds.xlen > available_width or rotated_bounds.ylen > available_depth:
+    if rotated_bounds.size.X > available_width or rotated_bounds.size.Y > available_depth:
         raise ValueError("The face-down strainer does not fit the selected Gridfinity footprint.")
 
-    plan_x = (inner_x_min + inner_x_max - rotated_bounds.xmin - rotated_bounds.xmax) / 2.0
-    plan_y = (inner_y_min + inner_y_max - rotated_bounds.ymin - rotated_bounds.ymax) / 2.0
-    return rotated_cutter.translate((plan_x, plan_y, 0.0)), plan_x, plan_y
+    plan_x = (inner_x_min + inner_x_max - rotated_bounds.min.X - rotated_bounds.max.X) / 2.0
+    plan_y = (inner_y_min + inner_y_max - rotated_bounds.min.Y - rotated_bounds.max.Y) / 2.0
+    return Pos(plan_x, plan_y) * rotated_cutter, plan_x, plan_y
 
 
 def _build_wide_handle_cutter(
@@ -253,7 +240,7 @@ def _build_wide_handle_cutter(
     fit_clearance_mm: float,
 ):
     """Build the measured thick-handle footprint with shallow elliptical end curves."""
-    import cadquery as cq
+    from build123d import Ellipse, Pos, Rectangle, extrude
 
     physical_length_mm = end_x - start_x
     end_curve_depth_mm = (physical_length_mm - wide_handle_straight_length_mm) / 2.0
@@ -264,22 +251,21 @@ def _build_wide_handle_cutter(
     center_x = (start_curve_center_x + end_curve_center_x) / 2.0
     height_mm = top_z - bottom_z
 
-    body = (
-        cq.Workplane("XY", origin=(center_x, 0.0, bottom_z))
-        .rect(wide_handle_straight_length_mm, cleared_width_mm)
-        .extrude(height_mm)
+    body = extrude(
+        Pos(center_x, 0.0, bottom_z) * Rectangle(wide_handle_straight_length_mm, cleared_width_mm),
+        amount=height_mm,
     )
-    start_curve = (
-        cq.Workplane("XY", origin=(start_curve_center_x, 0.0, bottom_z))
-        .ellipse(cleared_end_curve_depth_mm, cleared_width_mm / 2.0)
-        .extrude(height_mm)
+    start_curve = extrude(
+        Pos(start_curve_center_x, 0.0, bottom_z)
+        * Ellipse(cleared_end_curve_depth_mm, cleared_width_mm / 2.0),
+        amount=height_mm,
     )
-    end_curve = (
-        cq.Workplane("XY", origin=(end_curve_center_x, 0.0, bottom_z))
-        .ellipse(cleared_end_curve_depth_mm, cleared_width_mm / 2.0)
-        .extrude(height_mm)
+    end_curve = extrude(
+        Pos(end_curve_center_x, 0.0, bottom_z)
+        * Ellipse(cleared_end_curve_depth_mm, cleared_width_mm / 2.0),
+        amount=height_mm,
     )
-    return body.union(start_curve).union(end_curve).clean()
+    return body + [start_curve, end_curve]
 
 
 def _build_finger_scoop_cutters(
@@ -291,22 +277,18 @@ def _build_finger_scoop_cutters(
     top_z: float,
 ):
     """Build paired round pinch-access pockets overlapping the wide handle recess."""
-    import cadquery as cq
+    from build123d import Circle, Pos, extrude
 
     radius = diameter_mm / 2.0
     center_offset_y = handle_width_mm / 2.0 + diameter_mm * 0.3
     height_mm = top_z - bottom_z
-    first_scoop = (
-        cq.Workplane("XY", origin=(center_x, -center_offset_y, bottom_z))
-        .circle(radius)
-        .extrude(height_mm)
+    first_scoop = extrude(
+        Pos(center_x, -center_offset_y, bottom_z) * Circle(radius), amount=height_mm
     )
-    second_scoop = (
-        cq.Workplane("XY", origin=(center_x, center_offset_y, bottom_z))
-        .circle(radius)
-        .extrude(height_mm)
+    second_scoop = extrude(
+        Pos(center_x, center_offset_y, bottom_z) * Circle(radius), amount=height_mm
     )
-    return first_scoop.union(second_scoop).clean()
+    return first_scoop + second_scoop
 
 
 def _build_parallel_rail_cutter(
@@ -338,7 +320,7 @@ def _build_parallel_rail_cutter(
         bottom_z=bottom_z,
         top_z=top_z,
     )
-    return first_rail.union(second_rail).clean()
+    return first_rail + second_rail
 
 
 def _build_tip_loop_cutter(
@@ -351,15 +333,13 @@ def _build_tip_loop_cutter(
     fit_clearance_mm: float,
 ):
     """Build a full-depth recess for the complete outer footprint of the tip loop."""
-    import cadquery as cq
+    from build123d import Ellipse, Pos, extrude
 
     height_mm = top_z - bottom_z
     outer_x_radius = object_end_x - attachment_x + fit_clearance_mm
     outer_y_radius = outer_width_mm / 2.0 + fit_clearance_mm
-    outer = (
-        cq.Workplane("XY", origin=(attachment_x, 0.0, bottom_z))
-        .ellipse(outer_x_radius, outer_y_radius)
-        .extrude(height_mm)
+    outer = extrude(
+        Pos(attachment_x, 0.0, bottom_z) * Ellipse(outer_x_radius, outer_y_radius), amount=height_mm
     )
     right_half = _build_block(
         x_min=attachment_x - BOOLEAN_OVERLAP_MM,
@@ -369,7 +349,7 @@ def _build_tip_loop_cutter(
         z_min=bottom_z - BOOLEAN_OVERLAP_MM,
         z_max=top_z + BOOLEAN_OVERLAP_MM,
     )
-    return outer.intersect(right_half).clean()
+    return outer & right_half
 
 
 def _build_capsule_cutter(
@@ -381,28 +361,21 @@ def _build_capsule_cutter(
     bottom_z: float,
     top_z: float,
 ):
-    import cadquery as cq
+    from build123d import Circle, Pos, Rectangle, extrude
 
     radius = diameter_mm / 2.0
     height_mm = top_z - bottom_z
     straight_length = end_x - start_x - diameter_mm
     center_x = (start_x + end_x) / 2.0
-    body = (
-        cq.Workplane("XY", origin=(center_x, center_y, bottom_z))
-        .rect(straight_length, diameter_mm)
-        .extrude(height_mm)
+    body = extrude(
+        Pos(center_x, center_y, bottom_z) * Rectangle(straight_length, diameter_mm),
+        amount=height_mm,
     )
-    start_cap = (
-        cq.Workplane("XY", origin=(start_x + radius, center_y, bottom_z))
-        .circle(radius)
-        .extrude(height_mm)
+    start_cap = extrude(
+        Pos(start_x + radius, center_y, bottom_z) * Circle(radius), amount=height_mm
     )
-    end_cap = (
-        cq.Workplane("XY", origin=(end_x - radius, center_y, bottom_z))
-        .circle(radius)
-        .extrude(height_mm)
-    )
-    return body.union(start_cap).union(end_cap).clean()
+    end_cap = extrude(Pos(end_x - radius, center_y, bottom_z) * Circle(radius), amount=height_mm)
+    return body + [start_cap, end_cap]
 
 
 def _build_block(
@@ -414,19 +387,11 @@ def _build_block(
     z_min: float,
     z_max: float,
 ):
-    import cadquery as cq
+    from build123d import Align, Box, Pos
 
-    return (
-        cq.Workplane("XY")
-        .box(x_max - x_min, y_max - y_min, z_max - z_min)
-        .translate(
-            (
-                (x_min + x_max) / 2.0,
-                (y_min + y_max) / 2.0,
-                (z_min + z_max) / 2.0,
-            )
-        )
-    )
+    corner = (Align.MIN, Align.MIN, Align.MIN)
+    size = (x_max - x_min, y_max - y_min, z_max - z_min)
+    return Pos(x_min, y_min, z_min) * Box(*size, align=corner)
 
 
 def _validate_parameters(

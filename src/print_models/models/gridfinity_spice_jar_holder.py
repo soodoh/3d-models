@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from print_models.models.gridfinity_box import FractionalDividerGridfinityBox
-
 NAME = "gridfinity_spice_jar_holder"
+CAD_LIBRARY = "build123d"
 DESCRIPTION = (
     "Two-socket Gridfinity holder for 53 mm rounded-square spice jars, with modular spacing."
 )
@@ -28,14 +27,10 @@ PRINT_NOTES = (
 )
 
 GRIDFINITY_PITCH_MM = 42.0
-GRIDFINITY_HEIGHT_UNIT_MM = 7.0
 JAR_COUNT = 2
-STACKING_LIP_ENABLED = False
 MINIMUM_CAVITY_FLOOR_MM = 2.0
 MINIMUM_DECK_RING_MM = 2.0
 BOOLEAN_OVERLAP_MM = 0.1
-OUTER_BODY_CORNER_RADIUS_MM = 4.0
-TOP_EDGE_CHAMFER_MM = 0.8
 
 
 def build(
@@ -50,8 +45,14 @@ def build(
     wall_thickness_mm: float = 1.0,
 ):
     """Build a filled 3x2 Gridfinity holder with two rounded-square sockets."""
-    import cadquery as cq
-    from cqgridfinity import GR_BASE_HEIGHT, GR_FLOOR
+    from build123d import Pos, RectangleRounded, extrude
+
+    from print_models.gridfinity import (
+        BIN_FLOOR_Z,
+        HEIGHT_UNIT_MM,
+        bin_interior_size,
+        gridfinity_flat_deck,
+    )
 
     _validate_parameters(
         unit_width=unit_width,
@@ -65,30 +66,16 @@ def build(
         wall_thickness_mm=wall_thickness_mm,
     )
 
-    box = FractionalDividerGridfinityBox(
-        unit_width=unit_width,
-        unit_depth=unit_depth,
-        unit_height=unit_height,
-        horizontal_specs=(),
-        vertical_specs=(),
-        wall_thickness_mm=wall_thickness_mm,
-        divider_thickness_mm=1.2,
-        scoops=False,
-        lip_enabled=STACKING_LIP_ENABLED,
-    ).render()
-    bounding_box = box.val().BoundingBox()
-    floor_top_z = GR_BASE_HEIGHT + GR_FLOOR
-    deck_top_z = unit_height * GRIDFINITY_HEIGHT_UNIT_MM
+    deck_top_z = unit_height * HEIGHT_UNIT_MM
     cavity_bottom_z = deck_top_z - pocket_depth_mm
 
-    if cavity_bottom_z - floor_top_z < MINIMUM_CAVITY_FLOOR_MM:
+    if cavity_bottom_z - BIN_FLOOR_Z < MINIMUM_CAVITY_FLOOR_MM:
         raise ValueError(
             "unit_height is too short for pocket_depth_mm while preserving a "
             f"{MINIMUM_CAVITY_FLOOR_MM:g} mm cavity floor."
         )
 
-    inner_width_mm = bounding_box.xlen - 2.0 * wall_thickness_mm
-    inner_depth_mm = bounding_box.ylen - 2.0 * wall_thickness_mm
+    inner_width_mm, inner_depth_mm = bin_interior_size(unit_width, unit_depth, wall_thickness_mm)
     pocket_width_mm = jar_width_mm + 2.0 * fit_clearance_mm
     pocket_depth_span_mm = jar_depth_mm + 2.0 * fit_clearance_mm
     pocket_corner_radius_mm = jar_corner_radius_mm + fit_clearance_mm
@@ -104,45 +91,15 @@ def build(
         inner_depth_mm=inner_depth_mm,
     )
 
-    base_crop_bottom_z = bounding_box.zmin - BOOLEAN_OVERLAP_MM
-    base_crop_height_mm = floor_top_z - base_crop_bottom_z + BOOLEAN_OVERLAP_MM
-    base_crop = (
-        cq.Workplane("XY")
-        .box(
-            bounding_box.xlen + 2.0 * BOOLEAN_OVERLAP_MM,
-            bounding_box.ylen + 2.0 * BOOLEAN_OVERLAP_MM,
-            base_crop_height_mm,
-        )
-        .translate((0.0, 0.0, base_crop_bottom_z + base_crop_height_mm / 2.0))
-    )
-    gridfinity_base = box.intersect(base_crop)
-
-    deck_bottom_z = floor_top_z - BOOLEAN_OVERLAP_MM
-    deck_height_mm = deck_top_z - deck_bottom_z
-    flat_deck = _rounded_rectangle_prism(
-        width_mm=bounding_box.xlen,
-        depth_mm=bounding_box.ylen,
-        corner_radius_mm=OUTER_BODY_CORNER_RADIUS_MM,
-        height_mm=deck_height_mm,
-    ).translate((0.0, 0.0, deck_bottom_z))
-    flat_deck = flat_deck.faces(">Z").edges().chamfer(TOP_EDGE_CHAMFER_MM)
-    holder = gridfinity_base.union(flat_deck).clean()
-
     cutter_height_mm = pocket_depth_mm + BOOLEAN_OVERLAP_MM
-    cutter = None
-    for center_x_mm in jar_centers_x_mm:
-        socket = _rounded_rectangle_prism(
-            width_mm=pocket_width_mm,
-            depth_mm=pocket_depth_span_mm,
-            corner_radius_mm=pocket_corner_radius_mm,
-            height_mm=cutter_height_mm,
-        ).translate((center_x_mm, 0.0, cavity_bottom_z))
-        cutter = socket if cutter is None else cutter.union(socket)
-
-    if cutter is None:
-        raise RuntimeError("At least one spice-jar socket is required.")
-
-    return holder.cut(cutter).clean()
+    socket = extrude(
+        RectangleRounded(pocket_width_mm, pocket_depth_span_mm, pocket_corner_radius_mm),
+        amount=cutter_height_mm,
+    )
+    sockets = [Pos(center_x_mm, 0.0, cavity_bottom_z) * socket for center_x_mm in jar_centers_x_mm]
+    return (
+        gridfinity_flat_deck(unit_width, unit_depth, unit_height, wall=wall_thickness_mm) - sockets
+    )
 
 
 def _jar_center_x_positions_mm(*, unit_width: int, jar_count: int) -> tuple[float, ...]:
@@ -157,46 +114,6 @@ def _jar_center_x_positions_mm(*, unit_width: int, jar_count: int) -> tuple[floa
     return tuple(
         -holder_pitch_mm / 2.0 + jar_pitch_mm * (index + 0.5) for index in range(jar_count)
     )
-
-
-def _rounded_rectangle_prism(
-    *,
-    width_mm: float,
-    depth_mm: float,
-    corner_radius_mm: float,
-    height_mm: float,
-):
-    """Build a rounded-rectangle prism whose bottom is on the XY plane."""
-    import cadquery as cq
-
-    horizontal_bar = (
-        cq.Workplane("XY")
-        .rect(
-            width_mm - 2.0 * corner_radius_mm,
-            depth_mm,
-        )
-        .extrude(height_mm)
-    )
-    vertical_bar = (
-        cq.Workplane("XY")
-        .rect(
-            width_mm,
-            depth_mm - 2.0 * corner_radius_mm,
-        )
-        .extrude(height_mm)
-    )
-    result = horizontal_bar.union(vertical_bar)
-
-    corner_x_mm = width_mm / 2.0 - corner_radius_mm
-    corner_y_mm = depth_mm / 2.0 - corner_radius_mm
-    for x_mm in (-corner_x_mm, corner_x_mm):
-        for y_mm in (-corner_y_mm, corner_y_mm):
-            corner = (
-                cq.Workplane("XY").center(x_mm, y_mm).circle(corner_radius_mm).extrude(height_mm)
-            )
-            result = result.union(corner)
-
-    return result.clean()
 
 
 def _validate_socket_layout(

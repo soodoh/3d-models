@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import unittest
 
+from build123d import Vector
+
 from print_models.models.gridfinity_whiskey_snifter import (
     _build_snifter_cutter,
     _scaled_snifter_profile_groups,
@@ -60,18 +62,18 @@ class SnifterProfileTests(unittest.TestCase):
             fit_clearance_mm=1.0,
             **self.parameters,
         )
-        bounding_box = cutter.val().BoundingBox()
+        bounding_box = cutter.bounding_box()
 
-        self.assertAlmostEqual(bounding_box.xlen, 117.0, places=3)
-        self.assertAlmostEqual(bounding_box.ylen, 69.0, places=2)
-        self.assertAlmostEqual(bounding_box.zlen, 69.0, places=2)
+        self.assertAlmostEqual(bounding_box.size.X, 117.0, places=3)
+        self.assertAlmostEqual(bounding_box.size.Y, 69.0, places=2)
+        self.assertAlmostEqual(bounding_box.size.Z, 69.0, places=2)
 
 
 class WhiskeySnifterGeometryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.cradle = build()
-        cls.shape = cls.cradle.val()
+        cls.shape = cls.cradle
         profile_groups = _scaled_snifter_profile_groups(
             glass_length_mm=115.0,
             base_diameter_mm=46.0,
@@ -83,35 +85,29 @@ class WhiskeySnifterGeometryTests(unittest.TestCase):
         cls.widest_section_x = profile_groups[2][-1][-1][0]
 
     def test_cradle_preserves_three_by_two_four_unit_envelope(self) -> None:
-        bounding_box = self.shape.BoundingBox()
+        bounding_box = self.shape.bounding_box()
 
-        self.assertAlmostEqual(bounding_box.xlen, 125.5, places=3)
-        self.assertAlmostEqual(bounding_box.ylen, 83.5, places=3)
-        self.assertAlmostEqual(bounding_box.zlen, 31.8, places=3)
-        self.assertEqual(len(self.cradle.solids().vals()), 1)
+        self.assertAlmostEqual(bounding_box.size.X, 125.5, places=3)
+        self.assertAlmostEqual(bounding_box.size.Y, 83.5, places=3)
+        self.assertAlmostEqual(bounding_box.size.Z, 31.8, places=3)
+        self.assertEqual(len(self.cradle.solids()), 1)
 
     def test_cutout_keeps_material_below_its_floor(self) -> None:
-        import cadquery as cq
-
-        self.assertTrue(self.shape.isInside(cq.Vector(self.widest_section_x, 0.0, 9.5), 1e-6))
-        self.assertFalse(self.shape.isInside(cq.Vector(self.widest_section_x, 0.0, 10.5), 1e-6))
+        self.assertTrue(self.shape.is_inside(Vector(self.widest_section_x, 0.0, 9.5), 1e-6))
+        self.assertFalse(self.shape.is_inside(Vector(self.widest_section_x, 0.0, 10.5), 1e-6))
 
     def test_cutout_follows_the_horizontal_snifter_profile(self) -> None:
-        import cadquery as cq
-
         deck_z = 27.9
-        self.assertFalse(self.shape.isInside(cq.Vector(self.widest_section_x, 30.0, deck_z), 1e-6))
-        self.assertTrue(self.shape.isInside(cq.Vector(self.widest_section_x, 32.0, deck_z), 1e-6))
-        self.assertFalse(self.shape.isInside(cq.Vector(self.waist_section_x, 0.0, deck_z), 1e-6))
-        self.assertTrue(self.shape.isInside(cq.Vector(self.waist_section_x, 6.0, deck_z), 1e-6))
+        self.assertFalse(self.shape.is_inside(Vector(self.widest_section_x, 30.0, deck_z), 1e-6))
+        self.assertTrue(self.shape.is_inside(Vector(self.widest_section_x, 32.0, deck_z), 1e-6))
+        self.assertFalse(self.shape.is_inside(Vector(self.waist_section_x, 0.0, deck_z), 1e-6))
+        self.assertTrue(self.shape.is_inside(Vector(self.waist_section_x, 6.0, deck_z), 1e-6))
 
     def test_compact_cutout_keeps_material_at_both_ends(self) -> None:
-        import cadquery as cq
-
-        self.assertFalse(self.shape.isInside(cq.Vector(-58.0, 0.0, 27.9), 1e-6))
-        self.assertTrue(self.shape.isInside(cq.Vector(-60.0, 0.0, 27.9), 1e-6))
-        self.assertFalse(self.shape.isInside(cq.Vector(58.0, 0.0, 27.9), 1e-6))
-        self.assertTrue(self.shape.isInside(cq.Vector(60.0, 0.0, 27.9), 1e-6))
+        self.assertFalse(self.shape.is_inside(Vector(-58.0, 0.0, 27.9), 1e-6))
+        self.assertTrue(self.shape.is_inside(Vector(-60.0, 0.0, 27.9), 1e-6))
+        self.assertFalse(self.shape.is_inside(Vector(58.0, 0.0, 27.9), 1e-6))
+        self.assertTrue(self.shape.is_inside(Vector(60.0, 0.0, 27.9), 1e-6))
 
     def test_rejects_a_pocket_that_leaves_an_unsafe_floor(self) -> None:
         with self.assertRaisesRegex(ValueError, "preserving a 2 mm cavity floor"):

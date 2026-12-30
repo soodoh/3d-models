@@ -5,6 +5,8 @@ from __future__ import annotations
 import math
 import unittest
 
+from build123d import Vector
+
 from print_models.catalog import load_models
 from print_models.models.gridfinity_oxo_angled_jigger import (
     PARAMETERS,
@@ -38,12 +40,12 @@ class OxoAngledJiggerProfileTests(unittest.TestCase):
             top_length_mm=74.0,
             fit_clearance_mm=1.0,
         )
-        bounding_box = cutter.val().BoundingBox()
+        bounding_box = cutter.bounding_box()
 
-        self.assertAlmostEqual(bounding_box.xlen, 63.3212, places=3)
-        self.assertAlmostEqual(bounding_box.ylen, 76.0924, places=3)
-        self.assertAlmostEqual(bounding_box.zlen, 53.0, places=3)
-        self.assertEqual(len(cutter.solids().vals()), 1)
+        self.assertAlmostEqual(bounding_box.size.X, 63.3212, places=3)
+        self.assertAlmostEqual(bounding_box.size.Y, 76.0924, places=3)
+        self.assertAlmostEqual(bounding_box.size.Z, 53.0, places=3)
+        self.assertEqual(len(cutter.solids()), 1)
 
     def test_opening_matches_the_scan_derived_deck_profile(self) -> None:
         opening_width, opening_length = _opening_dimensions_at_height(
@@ -92,33 +94,29 @@ class OxoAngledJiggerGeometryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.cradle = build()
-        cls.shape = cls.cradle.val()
+        cls.shape = cls.cradle
 
     def test_cradle_preserves_two_by_two_four_unit_envelope(self) -> None:
-        bounding_box = self.shape.BoundingBox()
+        bounding_box = self.shape.bounding_box()
 
-        self.assertAlmostEqual(bounding_box.xlen, 83.5, places=3)
-        self.assertAlmostEqual(bounding_box.ylen, 83.5, places=3)
-        self.assertAlmostEqual(bounding_box.zlen, 31.8, places=3)
-        self.assertEqual(len(self.cradle.solids().vals()), 1)
+        self.assertAlmostEqual(bounding_box.size.X, 83.5, places=3)
+        self.assertAlmostEqual(bounding_box.size.Y, 83.5, places=3)
+        self.assertAlmostEqual(bounding_box.size.Z, 31.8, places=3)
+        self.assertEqual(len(self.cradle.solids()), 1)
 
     def test_socket_keeps_material_below_its_floor(self) -> None:
-        import cadquery as cq
-
-        self.assertTrue(self.shape.isInside(cq.Vector(0.0, 0.0, 9.9), 1e-6))
-        self.assertFalse(self.shape.isInside(cq.Vector(0.0, 0.0, 10.1), 1e-6))
+        self.assertTrue(self.shape.is_inside(Vector(0.0, 0.0, 9.9), 1e-6))
+        self.assertFalse(self.shape.is_inside(Vector(0.0, 0.0, 10.1), 1e-6))
 
     def test_socket_preserves_the_smoothed_offset_profile_at_the_deck(self) -> None:
-        import cadquery as cq
-
         deck_z = 28.0
-        self.assertFalse(self.shape.isInside(cq.Vector(-26.0, 0.0, deck_z), 1e-6))
-        self.assertFalse(self.shape.isInside(cq.Vector(25.0, 0.0, deck_z), 1e-6))
-        self.assertTrue(self.shape.isInside(cq.Vector(-28.0, 0.0, deck_z), 1e-6))
-        self.assertTrue(self.shape.isInside(cq.Vector(26.0, 0.0, deck_z), 1e-6))
-        self.assertFalse(self.shape.isInside(cq.Vector(0.0, -28.0, deck_z), 1e-6))
-        self.assertFalse(self.shape.isInside(cq.Vector(0.0, 17.0, deck_z), 1e-6))
-        self.assertTrue(self.shape.isInside(cq.Vector(0.0, 18.0, deck_z), 1e-6))
+        self.assertFalse(self.shape.is_inside(Vector(-26.0, 0.0, deck_z), 1e-6))
+        self.assertFalse(self.shape.is_inside(Vector(25.0, 0.0, deck_z), 1e-6))
+        self.assertTrue(self.shape.is_inside(Vector(-28.0, 0.0, deck_z), 1e-6))
+        self.assertTrue(self.shape.is_inside(Vector(26.0, 0.0, deck_z), 1e-6))
+        self.assertFalse(self.shape.is_inside(Vector(0.0, -28.0, deck_z), 1e-6))
+        self.assertFalse(self.shape.is_inside(Vector(0.0, 17.0, deck_z), 1e-6))
+        self.assertTrue(self.shape.is_inside(Vector(0.0, 18.0, deck_z), 1e-6))
 
     def test_rejects_a_short_box_for_the_pocket(self) -> None:
         with self.assertRaisesRegex(ValueError, "preserving a 2 mm cavity floor"):

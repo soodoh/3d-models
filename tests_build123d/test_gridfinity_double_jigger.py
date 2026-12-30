@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import unittest
 
+from build123d import Vector
+
 from print_models.catalog import load_models
-from print_models.models._side_laid_profile import monotone_profile_tangents
+from print_models.models._side_laid_profile import smooth_profile_edge
 from print_models.models.gridfinity_double_jigger import (
     PARAMETERS,
     _build_double_jigger_cutter,
@@ -62,24 +64,9 @@ class DoubleJiggerProfileTests(unittest.TestCase):
         self.assertEqual(lower_grip_radii, tuple(sorted(lower_grip_radii)))
 
     def test_smooth_profile_preserves_measured_extrema(self) -> None:
-        import cadquery as cq
-
-        tangents = monotone_profile_tangents(self.profile_points)
-        parameters = tuple(position for position, _ in self.profile_points)
-        edge = (
-            cq.Workplane("XZ")
-            .moveTo(*self.profile_points[0])
-            .spline(
-                self.profile_points[1:],
-                tangents=tangents,
-                parameters=parameters,
-                scale=False,
-                includeCurrent=True,
-            )
-            .val()
-        )
+        edge = smooth_profile_edge(self.profile_points)
         sampled_radii = tuple(
-            point.z for point in edge.positions(index / 1000 for index in range(1001))
+            point.Z for point in edge.positions(index / 1000 for index in range(1001))
         )
 
         self.assertAlmostEqual(min(sampled_radii), 11.9, places=4)
@@ -91,50 +78,44 @@ class DoubleJiggerProfileTests(unittest.TestCase):
             fit_clearance_mm=1.0,
             **self.parameters,
         )
-        bounding_box = cutter.val().BoundingBox()
+        bounding_box = cutter.bounding_box()
 
-        self.assertAlmostEqual(bounding_box.xlen, 79.6, places=3)
-        self.assertAlmostEqual(bounding_box.ylen, 59.8, places=3)
-        self.assertAlmostEqual(bounding_box.zlen, 59.8, places=3)
+        self.assertAlmostEqual(bounding_box.size.X, 79.6, places=3)
+        self.assertAlmostEqual(bounding_box.size.Y, 59.8, places=3)
+        self.assertAlmostEqual(bounding_box.size.Z, 59.8, places=3)
 
 
 class DoubleJiggerGeometryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.cradle = build()
-        cls.shape = cls.cradle.val()
+        cls.shape = cls.cradle
 
     def test_cradle_preserves_three_by_two_four_unit_envelope(self) -> None:
-        bounding_box = self.shape.BoundingBox()
+        bounding_box = self.shape.bounding_box()
 
-        self.assertAlmostEqual(bounding_box.xlen, 125.5, places=3)
-        self.assertAlmostEqual(bounding_box.ylen, 83.5, places=3)
-        self.assertAlmostEqual(bounding_box.zlen, 31.8, places=3)
-        self.assertEqual(len(self.cradle.solids().vals()), 1)
+        self.assertAlmostEqual(bounding_box.size.X, 125.5, places=3)
+        self.assertAlmostEqual(bounding_box.size.Y, 83.5, places=3)
+        self.assertAlmostEqual(bounding_box.size.Z, 31.8, places=3)
+        self.assertEqual(len(self.cradle.solids()), 1)
 
     def test_cutout_keeps_material_below_its_floor(self) -> None:
-        import cadquery as cq
-
-        self.assertTrue(self.shape.isInside(cq.Vector(38.8, 0.0, 9.5), 1e-6))
-        self.assertFalse(self.shape.isInside(cq.Vector(38.8, 0.0, 10.5), 1e-6))
+        self.assertTrue(self.shape.is_inside(Vector(38.8, 0.0, 9.5), 1e-6))
+        self.assertFalse(self.shape.is_inside(Vector(38.8, 0.0, 10.5), 1e-6))
 
     def test_cutout_follows_both_rims_and_the_waist(self) -> None:
-        import cadquery as cq
-
         deck_z = 27.9
-        self.assertFalse(self.shape.isInside(cq.Vector(-38.8, 20.0, deck_z), 1e-6))
-        self.assertTrue(self.shape.isInside(cq.Vector(-38.8, 22.0, deck_z), 1e-6))
-        self.assertFalse(self.shape.isInside(cq.Vector(-2.8, 4.0, deck_z), 1e-6))
-        self.assertTrue(self.shape.isInside(cq.Vector(-2.8, 6.0, deck_z), 1e-6))
-        self.assertFalse(self.shape.isInside(cq.Vector(38.8, 27.0, deck_z), 1e-6))
-        self.assertTrue(self.shape.isInside(cq.Vector(38.8, 28.0, deck_z), 1e-6))
+        self.assertFalse(self.shape.is_inside(Vector(-38.8, 20.0, deck_z), 1e-6))
+        self.assertTrue(self.shape.is_inside(Vector(-38.8, 22.0, deck_z), 1e-6))
+        self.assertFalse(self.shape.is_inside(Vector(-2.8, 4.0, deck_z), 1e-6))
+        self.assertTrue(self.shape.is_inside(Vector(-2.8, 6.0, deck_z), 1e-6))
+        self.assertFalse(self.shape.is_inside(Vector(38.8, 27.0, deck_z), 1e-6))
+        self.assertTrue(self.shape.is_inside(Vector(38.8, 28.0, deck_z), 1e-6))
 
     def test_cutout_keeps_material_at_both_ends(self) -> None:
-        import cadquery as cq
-
         deck_z = 27.9
-        self.assertTrue(self.shape.isInside(cq.Vector(-42.0, 0.0, deck_z), 1e-6))
-        self.assertTrue(self.shape.isInside(cq.Vector(42.0, 0.0, deck_z), 1e-6))
+        self.assertTrue(self.shape.is_inside(Vector(-42.0, 0.0, deck_z), 1e-6))
+        self.assertTrue(self.shape.is_inside(Vector(42.0, 0.0, deck_z), 1e-6))
 
     def test_rejects_compact_footprint_without_safe_end_ring(self) -> None:
         with self.assertRaisesRegex(ValueError, "deck ring"):
