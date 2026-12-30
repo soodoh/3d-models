@@ -7,14 +7,14 @@ name = "print-models"
 version = "0.1.0"
 description = "A CadQuery starter repo for parametric 3D-printable models."
 readme = "README.md"
-requires-python = ">=3.10,<3.13"
+requires-python = ">=3.12,<3.13"
 dependencies = [
   "cadquery>=2.5,<3",
   "cqgridfinity>=0.5.7,<0.6",
   "pillow>=10,<13",
 ]
 
-[project.optional-dependencies]
+[dependency-groups]
 dev = [
   "ruff>=0.9,<1",
 ]
