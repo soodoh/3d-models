@@ -43,40 +43,35 @@ class ShotGlassProfileTests(unittest.TestCase):
             fit_clearance_mm=1.0,
             **self.parameters,
         )
-        bounding_box = cutter.val().BoundingBox()
+        bounding_box = cutter.bounding_box()
 
-        self.assertAlmostEqual(bounding_box.xlen, 52.0, places=3)
-        self.assertAlmostEqual(bounding_box.ylen, 52.0, places=3)
-        self.assertAlmostEqual(bounding_box.zmin, 10.0, places=3)
-        self.assertAlmostEqual(bounding_box.zlen, 60.0, places=3)
+        self.assertAlmostEqual(bounding_box.size.X, 52.0, places=3)
+        self.assertAlmostEqual(bounding_box.size.Y, 52.0, places=3)
+        self.assertAlmostEqual(bounding_box.min.Z, 10.0, places=3)
+        self.assertAlmostEqual(bounding_box.size.Z, 60.0, places=3)
 
 
 class ShotGlassGeometryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.holder = build()
-        cls.shape = cls.holder.val()
 
     def test_holder_preserves_two_by_two_four_unit_envelope(self) -> None:
-        bounding_box = self.shape.BoundingBox()
+        bounding_box = self.holder.bounding_box()
 
-        self.assertAlmostEqual(bounding_box.xlen, 83.5, places=3)
-        self.assertAlmostEqual(bounding_box.ylen, 83.5, places=3)
-        self.assertAlmostEqual(bounding_box.zlen, 31.8, places=3)
-        self.assertEqual(len(self.holder.solids().vals()), 1)
+        self.assertAlmostEqual(bounding_box.size.X, 83.5, places=3)
+        self.assertAlmostEqual(bounding_box.size.Y, 83.5, places=3)
+        self.assertAlmostEqual(bounding_box.size.Z, 31.8, places=3)
+        self.assertEqual(len(self.holder.solids()), 1)
 
     def test_centered_socket_has_an_exact_eighteen_mm_floor(self) -> None:
-        import cadquery as cq
-
-        self.assertTrue(self.shape.isInside(cq.Vector(0.0, 0.0, 9.5), 1e-6))
-        self.assertFalse(self.shape.isInside(cq.Vector(0.0, 0.0, 10.5), 1e-6))
+        self.assertTrue(self.holder.is_inside((0.0, 0.0, 9.5)))
+        self.assertFalse(self.holder.is_inside((0.0, 0.0, 10.5)))
 
     def test_socket_opening_matches_the_taper_and_radial_clearance(self) -> None:
-        import cadquery as cq
-
         deck_z = 27.9
-        self.assertFalse(self.shape.isInside(cq.Vector(21.5, 0.0, deck_z), 1e-6))
-        self.assertTrue(self.shape.isInside(cq.Vector(22.5, 0.0, deck_z), 1e-6))
+        self.assertFalse(self.holder.is_inside((21.5, 0.0, deck_z)))
+        self.assertTrue(self.holder.is_inside((22.5, 0.0, deck_z)))
 
     def test_rejects_a_pocket_that_leaves_an_unsafe_floor(self) -> None:
         with self.assertRaisesRegex(ValueError, "preserving a 2 mm cavity floor"):

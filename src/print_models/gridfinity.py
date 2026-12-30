@@ -59,6 +59,8 @@ SCOOP_RADIUS_MM = 14.0
 MINIMUM_WALL_MM = 0.5
 MAXIMUM_WALL_MM = 2.5
 
+DECK_OVERLAP_MM = 0.1
+
 BASEPLATE_HEIGHT_MM = 4.75
 BASEPLATE_POCKET_MM = 42.2
 BASEPLATE_STEPS_DOWN = ((2.25, 2.25), (1.8, 0.0), (0.7, 0.7))
@@ -145,6 +147,22 @@ def gridfinity_bin(
     if round_interior:
         cavity = _round_cavity(cavity, wall, fill_z, scoops=scoops, dividers=bool(walls))
     return body - cavity
+
+
+def gridfinity_deck(columns: int, rows: int, height_units: int, *, wall: float = 1.0) -> Part:
+    """Build a lipped bin filled level with the bottom of its lip, ready to cut pockets into.
+
+    The square fill reaches about 0.14 mm past each rounded corner of a bin with 1 mm walls.
+    """
+    fill_z = height_units * HEIGHT_UNIT_MM
+    fill_bottom_z = BIN_FLOOR_Z - DECK_OVERLAP_MM
+    inner = (
+        columns * GRID_MM - BIN_CLEARANCE_MM - 2 * wall,
+        rows * GRID_MM - BIN_CLEARANCE_MM - 2 * wall,
+    )
+    return gridfinity_bin(columns, rows, height_units, wall=wall) + _block(
+        inner, fill_bottom_z, fill_z - fill_bottom_z
+    )
 
 
 def gridfinity_baseplate(columns: int, rows: int) -> Part:

@@ -2,7 +2,7 @@
 
 ## Repository purpose
 
-This repository builds parametric, 3D-printable models with Python 3.12 and CadQuery. Keep model source editable and deterministic; dimensions are in millimeters unless explicitly documented otherwise.
+This repository builds parametric, 3D-printable models with Python 3.12, CadQuery, and build123d. New and ported models use build123d. Keep model source editable and deterministic; dimensions are in millimeters unless explicitly documented otherwise.
 
 ## Setup and common commands
 
@@ -51,7 +51,8 @@ MODEL=gridfinity_shims
 - `src/print_models/catalog.py`: registry of models exposed by `generate-model`.
 - `src/print_models/cli.py`: model description, parameter parsing, and export behavior.
 - `preview.py`: geometry inspection, preview rendering, and export helper.
-- `src/print_models/gridfinity.py`: Gridfinity bins and baseplates in build123d. No registered model uses it yet.
+- `src/print_models/gridfinity.py`: Gridfinity bins, filled decks, and baseplates in build123d.
+- `src/print_models/shapes.py`: measuring, exporting, and drawing results from either CAD library.
 - `tests/`: `unittest` tests, including geometry-policy coverage.
 - `tests_build123d/`: tests for build123d code, run as a separate process.
 - `docs/stl_validation.md`: baseline-mesh comparison procedure.
@@ -64,7 +65,8 @@ MODEL=gridfinity_shims
 
 - Follow the structure of an existing module in `src/print_models/models/`.
 - Define `NAME`, `DESCRIPTION`, `PARAMETERS`, optional `PRINT_NOTES`, and a `build()` function.
-- Return one CadQuery-exportable object or a mapping of stable part names to exportable objects.
+- Set `CAD_LIBRARY = "build123d"` in build123d models. Models without it are treated as CadQuery.
+- Return one shape or a mapping of stable part names to shapes.
 - Register new modules in `MODEL_MODULES` in `src/print_models/catalog.py`.
 - Keep dimensions parameterized and printable. Validate invalid, empty, negative, and geometry-breaking parameter combinations early with clear errors.
 - Prefer shared helpers and existing model patterns over parallel implementations.
@@ -75,7 +77,10 @@ MODEL=gridfinity_shims
 
 The repository is moving from CadQuery to build123d. Their CAD kernels crash Python when both run in one process, in either import order.
 
-- Use only one of the two libraries in a module, and never import `print_models.gridfinity` from a CadQuery model or from `tests/`.
+- Use only one of the two libraries in a model, and never import `print_models.gridfinity` from a CadQuery model or from `tests/`.
+- Import CAD libraries and `print_models.gridfinity` inside functions, because the catalog loads every model module in one process.
+- Code that builds several models must give each library its own process, using `group_by_library` from `catalog.py`.
+- When porting a model, move its tests to `tests_build123d/` and match its existing geometry baseline without re-recording it.
 - Put tests for build123d code in `tests_build123d/` and run that directory on its own.
 - Compare results between the libraries through recorded measurements or exported STL files.
 

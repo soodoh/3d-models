@@ -8,6 +8,7 @@ from math import floor
 from statistics import pstdev
 
 NAME = "gridfinity_exact_fit_baseplate"
+CAD_LIBRARY = "build123d"
 DESCRIPTION = (
     "Gridfinity baseplate sections that fill an exact outer footprint with the largest "
     "centered standard grid that fits."
@@ -113,53 +114,30 @@ def _build_tile(
     back_margin: float,
 ):
     """Build one tile, centered in its own local coordinate frame for slicing."""
-    import cadquery as cq
-    from cqgridfinity import GR_BASE_HEIGHT, GridfinityBaseplate
+    from build123d import Align, Box, Pos
 
-    grid = GridfinityBaseplate(cells_x, cells_y).render()
-    grid_offset = ((left_margin - right_margin) / 2.0, (front_margin - back_margin) / 2.0, 0.0)
-    grid = grid.translate(grid_offset)
+    from print_models.gridfinity import BASEPLATE_HEIGHT_MM, gridfinity_baseplate
 
-    tile_width = left_margin + cells_x * GRID_UNIT + right_margin
-    tile_depth = front_margin + cells_y * GRID_UNIT + back_margin
+    grid_x = (left_margin - right_margin) / 2.0
+    grid_y = (front_margin - back_margin) / 2.0
     grid_width = cells_x * GRID_UNIT
+    tile_width = left_margin + grid_width + right_margin
+    tile_depth = front_margin + cells_y * GRID_UNIT + back_margin
 
-    result = grid
-
-    margin_solids = []
-    if left_margin > 0:
-        margin_solids.append(
-            _slab(cq, left_margin, tile_depth, GR_BASE_HEIGHT).translate(
-                (-(tile_width - left_margin) / 2.0, 0.0, 0.0)
-            )
-        )
-    if right_margin > 0:
-        margin_solids.append(
-            _slab(cq, right_margin, tile_depth, GR_BASE_HEIGHT).translate(
-                ((tile_width - right_margin) / 2.0, 0.0, 0.0)
-            )
-        )
-    if front_margin > 0:
-        margin_solids.append(
-            _slab(cq, grid_width, front_margin, GR_BASE_HEIGHT).translate(
-                ((left_margin - right_margin) / 2.0, -(tile_depth - front_margin) / 2.0, 0.0)
-            )
-        )
-    if back_margin > 0:
-        margin_solids.append(
-            _slab(cq, grid_width, back_margin, GR_BASE_HEIGHT).translate(
-                ((left_margin - right_margin) / 2.0, (tile_depth - back_margin) / 2.0, 0.0)
-            )
-        )
-
-    for solid in margin_solids:
-        result = result.union(solid)
-
-    return result
-
-
-def _slab(cq, width: float, depth: float, height: float):
-    return cq.Workplane("XY").rect(width, depth).extrude(height)
+    margins = (
+        (-(tile_width - left_margin) / 2.0, 0.0, left_margin, tile_depth),
+        ((tile_width - right_margin) / 2.0, 0.0, right_margin, tile_depth),
+        (grid_x, -(tile_depth - front_margin) / 2.0, grid_width, front_margin),
+        (grid_x, (tile_depth - back_margin) / 2.0, grid_width, back_margin),
+    )
+    on_bed = (Align.CENTER, Align.CENTER, Align.MIN)
+    slabs = [
+        Pos(x, y) * Box(width, depth, BASEPLATE_HEIGHT_MM, align=on_bed)
+        for x, y, width, depth in margins
+        if width > 0 and depth > 0
+    ]
+    grid = Pos(grid_x, grid_y) * gridfinity_baseplate(cells_x, cells_y)
+    return grid + slabs if slabs else grid
 
 
 def _compute_layout(

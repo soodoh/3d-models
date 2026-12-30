@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 
 NAME = "gridfinity_shims"
+CAD_LIBRARY = "build123d"
 DESCRIPTION = "Simple rectangular Gridfinity drawer/baseplate shims in one or more widths."
 PARAMETERS = {
     "length_mm": 84.0,
@@ -62,11 +63,11 @@ def _build_shim(
     height_mm: float,
     chamfer_mm: float,
 ):
-    import cadquery as cq
+    from build123d import Align, Axis, Box, chamfer
 
-    shim = cq.Workplane("XY").rect(length_mm, width_mm).extrude(height_mm)
+    shim = Box(length_mm, width_mm, height_mm, align=(Align.CENTER, Align.CENTER, Align.MIN))
     if chamfer_mm > 0:
-        shim = shim.edges("|Z").chamfer(chamfer_mm)
+        shim = chamfer(shim.edges().filter_by(Axis.Z), chamfer_mm)
     return shim
 
 

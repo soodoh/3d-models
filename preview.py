@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fast CadQuery preview, inspection, and export helper."""
+"""Fast model preview, inspection, and export helper."""
 
 from __future__ import annotations
 
@@ -18,11 +18,10 @@ SRC_DIR = PROJECT_ROOT / "src"
 if SRC_DIR.exists():
     sys.path.insert(0, str(SRC_DIR))
 
-from cadquery import exporters  # noqa: E402
-
 from print_models.catalog import load_models  # noqa: E402
 from print_models.cli import normalize_exportables, parse_parameters  # noqa: E402
 from print_models.filenames import output_filename, sanitize_filename  # noqa: E402
+from print_models.shapes import draw_svg, export_shape, measure_shape  # noqa: E402
 
 PREVIEW_FORMATS = ("svg", "png", "both")
 EXPORT_FORMATS = ("stl", "step", "3mf", "svg")
@@ -72,7 +71,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
             "Render quick SVG views, print geometry stats, and optionally export registered "
-            "or file-based CadQuery models."
+            "or file-based models."
         )
     )
     parser.add_argument(
@@ -107,8 +106,7 @@ def parse_args() -> argparse.Namespace:
         choices=PREVIEW_FORMATS,
         default="png",
         help=(
-            "Preview image format. Defaults to png. PNG previews are rendered from "
-            "CadQuery SVG output."
+            "Preview image format. Defaults to png. PNG previews are rendered from the SVG output."
         ),
     )
     parser.add_argument(
@@ -229,23 +227,19 @@ def inspect_exportables(exportables: Mapping[str, Any]) -> None:
     print("Geometry inspection")
     print("===================")
     for name, exportable in exportables.items():
-        shape = shape_from_exportable(exportable)
-        bounding_box = shape.BoundingBox()
-        center = shape.Center()
+        shape = measure_shape(exportable)
+        xmin, ymin, zmin = shape.minimum
+        xmax, ymax, zmax = shape.maximum
+        x, y, z = shape.center
         print(f"{name}:")
-        print(
-            "  bounding box: "
-            f"{bounding_box.xlen:.3f} x {bounding_box.ylen:.3f} x {bounding_box.zlen:.3f} mm"
-        )
+        print(f"  bounding box: {xmax - xmin:.3f} x {ymax - ymin:.3f} x {zmax - zmin:.3f} mm")
         print(
             "  extents: "
-            f"x[{bounding_box.xmin:.3f}, {bounding_box.xmax:.3f}], "
-            f"y[{bounding_box.ymin:.3f}, {bounding_box.ymax:.3f}], "
-            f"z[{bounding_box.zmin:.3f}, {bounding_box.zmax:.3f}]"
+            f"x[{xmin:.3f}, {xmax:.3f}], y[{ymin:.3f}, {ymax:.3f}], z[{zmin:.3f}, {zmax:.3f}]"
         )
-        print(f"  volume: {shape.Volume():.3f} mm^3")
-        print(f"  surface area: {shape.Area():.3f} mm^2")
-        print(f"  center of mass: ({center.x:.3f}, {center.y:.3f}, {center.z:.3f})")
+        print(f"  volume: {shape.volume:.3f} mm^3")
+        print(f"  surface area: {shape.area:.3f} mm^2")
+        print(f"  center of mass: ({x:.3f}, {y:.3f}, {z:.3f})")
     print()
 
 
@@ -254,9 +248,8 @@ def write_previews(exportables: Mapping[str, Any], args: argparse.Namespace) -> 
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
     for name, exportable in exportables.items():
-        shape = shape_from_exportable(exportable)
         for view in views:
-            svg_text = exporters.getSVG(shape, preview_options(args, view))
+            svg_text = draw_svg(exportable, **preview_options(args, view))
 
             if args.preview_format in {"svg", "both"}:
                 svg_path = args.out_dir / output_filename(f"{name}_{view}", "svg")
@@ -273,11 +266,9 @@ def preview_options(args: argparse.Namespace, view: str) -> dict[str, Any]:
     return {
         "width": args.width,
         "height": args.height,
-        "marginLeft": 30,
-        "marginTop": 30,
-        "projectionDir": VIEW_DIRECTIONS[view],
-        "showAxes": view in {"isometric", "iso"},
-        "showHidden": not args.hide_hidden,
+        "direction": VIEW_DIRECTIONS[view],
+        "show_axes": view in {"isometric", "iso"},
+        "show_hidden": not args.hide_hidden,
     }
 
 
@@ -464,10 +455,7 @@ def write_exports(exportables: Mapping[str, Any], export_dir: Path, file_format:
     export_dir.mkdir(parents=True, exist_ok=True)
     for name, exportable in exportables.items():
         output_path = export_dir / output_filename(name, file_format)
-        if hasattr(exportable, "export"):
-            exportable.export(str(output_path))
-        else:
-            exporters.export(exportable, str(output_path), exportType=file_format.upper())
+        export_shape(exportable, output_path)
         print(output_path)
 
 
@@ -483,12 +471,6 @@ def parse_views(raw_views: str) -> tuple[str, ...]:
         available = ", ".join(sorted(VIEW_DIRECTIONS))
         raise SystemExit(f"Unknown views: {', '.join(unknown_views)}. Available: {available}")
     return requested_views
-
-
-def shape_from_exportable(exportable: Any) -> Any:
-    if hasattr(exportable, "val"):
-        return exportable.val()
-    return exportable
 
 
 def sanitize_module_name(value: str) -> str:

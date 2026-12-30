@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import math
 
-from print_models.models.gridfinity_box import FractionalDividerGridfinityBox
-
 NAME = "gridfinity_cup_holder"
+CAD_LIBRARY = "build123d"
 DESCRIPTION = (
     "Two-cell Gridfinity holder with a smooth, scan-informed socket for an upright rounded cup."
 )
@@ -31,11 +30,9 @@ PRINT_NOTES = (
     "is unknown."
 )
 
-GRIDFINITY_HEIGHT_UNIT_MM = 7.0
 MINIMUM_CAVITY_FLOOR_MM = 2.0
 MINIMUM_DECK_RING_MM = 2.0
 PROFILE_SAMPLE_COUNT = 12
-BOOLEAN_OVERLAP_MM = 0.1
 
 
 def build(
@@ -52,8 +49,13 @@ def build(
     wall_thickness_mm: float = 1.0,
 ):
     """Build a filled Gridfinity holder and subtract an upright cup-shaped socket."""
-    import cadquery as cq
-    from cqgridfinity import GR_BASE_HEIGHT, GR_FLOOR
+    from print_models.gridfinity import (
+        BIN_CLEARANCE_MM,
+        BIN_FLOOR_Z,
+        GRID_MM,
+        HEIGHT_UNIT_MM,
+        gridfinity_deck,
+    )
 
     _validate_parameters(
         unit_width=unit_width,
@@ -69,30 +71,15 @@ def build(
         wall_thickness_mm=wall_thickness_mm,
     )
 
-    box = FractionalDividerGridfinityBox(
-        unit_width=unit_width,
-        unit_depth=unit_depth,
-        unit_height=unit_height,
-        horizontal_specs=(),
-        vertical_specs=(),
-        wall_thickness_mm=wall_thickness_mm,
-        divider_thickness_mm=1.2,
-        scoops=False,
-        lip_enabled=True,
-    ).render()
-    bounding_box = box.val().BoundingBox()
-    floor_top_z = GR_BASE_HEIGHT + GR_FLOOR
-    deck_top_z = unit_height * GRIDFINITY_HEIGHT_UNIT_MM
+    deck_top_z = unit_height * HEIGHT_UNIT_MM
     cavity_bottom_z = deck_top_z - pocket_depth_mm - bottom_clearance_mm
 
-    if cavity_bottom_z - floor_top_z < MINIMUM_CAVITY_FLOOR_MM:
+    if cavity_bottom_z - BIN_FLOOR_Z < MINIMUM_CAVITY_FLOOR_MM:
         raise ValueError(
             "unit_height is too short for pocket_depth_mm and bottom_clearance_mm while "
             f"preserving a {MINIMUM_CAVITY_FLOOR_MM:g} mm cavity floor."
         )
 
-    inner_width = bounding_box.xlen - 2.0 * wall_thickness_mm
-    inner_depth = bounding_box.ylen - 2.0 * wall_thickness_mm
     opening_diameter = 2.0 * (
         _cup_radius_at_height(
             pocket_depth_mm,
@@ -102,20 +89,15 @@ def build(
         )
         + radial_clearance_mm
     )
-    minimum_inner_span = min(inner_width, inner_depth)
+    minimum_inner_span = (
+        min(unit_width, unit_depth) * GRID_MM - BIN_CLEARANCE_MM - 2.0 * wall_thickness_mm
+    )
     if opening_diameter + 2.0 * MINIMUM_DECK_RING_MM > minimum_inner_span:
         raise ValueError(
             f"The {opening_diameter:g} mm pocket opening does not leave a "
             f"{MINIMUM_DECK_RING_MM:g} mm deck ring in the selected Gridfinity footprint."
         )
 
-    fill_bottom_z = floor_top_z - BOOLEAN_OVERLAP_MM
-    fill_height = deck_top_z - fill_bottom_z
-    insert_fill = (
-        cq.Workplane("XY")
-        .box(inner_width, inner_depth, fill_height)
-        .translate((0.0, 0.0, fill_bottom_z + fill_height / 2.0))
-    )
     cutter = _build_cup_cutter(
         item_bottom_z=deck_top_z - pocket_depth_mm,
         widest_diameter_mm=widest_diameter_mm,
@@ -125,7 +107,7 @@ def build(
         radial_clearance_mm=radial_clearance_mm,
         bottom_clearance_mm=bottom_clearance_mm,
     )
-    return box.union(insert_fill).cut(cutter).clean()
+    return gridfinity_deck(unit_width, unit_depth, unit_height, wall=wall_thickness_mm) - cutter
 
 
 def _build_cup_cutter(
@@ -138,7 +120,7 @@ def _build_cup_cutter(
     radial_clearance_mm: float,
     bottom_clearance_mm: float,
 ):
-    import cadquery as cq
+    from build123d import Axis, Polyline, Spline, make_face, revolve
 
     base_radius = flat_base_diameter_mm / 2.0 + radial_clearance_mm
     maximum_radius = widest_diameter_mm / 2.0 + radial_clearance_mm
@@ -152,19 +134,20 @@ def _build_cup_cutter(
             flat_base_diameter_mm=flat_base_diameter_mm,
             rounded_base_height_mm=rounded_base_height_mm,
         )
-        rounded_profile_points.append((radius + radial_clearance_mm, item_bottom_z + height))
+        rounded_profile_points.append((radius + radial_clearance_mm, 0.0, item_bottom_z + height))
 
-    profile = (
-        cq.Workplane("XZ")
-        .moveTo(0.0, cavity_bottom_z)
-        .lineTo(base_radius, cavity_bottom_z)
-        .lineTo(base_radius, item_bottom_z)
-        .spline(rounded_profile_points, includeCurrent=True)
-        .lineTo(maximum_radius, item_bottom_z + item_height_mm)
-        .lineTo(0.0, item_bottom_z + item_height_mm)
-        .close()
+    top_z = item_bottom_z + item_height_mm
+    rounded_base_start = (base_radius, 0.0, item_bottom_z)
+    curve = Spline(rounded_base_start, *rounded_profile_points)
+    outline = Polyline(
+        rounded_profile_points[-1],
+        (maximum_radius, 0.0, top_z),
+        (0.0, 0.0, top_z),
+        (0.0, 0.0, cavity_bottom_z),
+        (base_radius, 0.0, cavity_bottom_z),
+        rounded_base_start,
     )
-    return profile.revolve(360.0, (0.0, 0.0), (0.0, 1.0))
+    return revolve(make_face([curve, outline]), Axis.Z)
 
 
 def _cup_radius_at_height(
