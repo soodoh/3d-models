@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import unittest
 
+from build123d import Vector
+
 from print_models.catalog import load_models
 from print_models.models.gridfinity_teaspoon import (
     PARAMETERS,
@@ -17,7 +19,7 @@ class TeaspoonGeometryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.part = build()
-        cls.shape = cls.part.val()
+        cls.shape = cls.part
 
     def test_catalog_exposes_supplied_spoon_measurements(self) -> None:
         self.assertIn("gridfinity_teaspoon", load_models())
@@ -37,17 +39,17 @@ class TeaspoonGeometryTests(unittest.TestCase):
         self.assertTrue(STACKING_LIP_ENABLED)
 
     def test_build_returns_one_valid_compact_gridfinity_solid(self) -> None:
-        bounds = self.shape.BoundingBox()
+        bounds = self.shape.bounding_box()
 
-        self.assertTrue(self.shape.isValid())
-        self.assertEqual(len(self.part.solids().vals()), 1)
-        self.assertEqual(len(self.part.shells().vals()), 1)
-        self.assertAlmostEqual(bounds.xlen, 41.5, places=3)
-        self.assertAlmostEqual(bounds.ylen, 167.5, places=3)
-        self.assertAlmostEqual(bounds.zlen, 45.8, places=3)
+        self.assertTrue(self.shape.is_valid)
+        self.assertEqual(len(self.part.solids()), 1)
+        self.assertEqual(len(self.part.shells()), 1)
+        self.assertAlmostEqual(bounds.size.X, 41.5, places=3)
+        self.assertAlmostEqual(bounds.size.Y, 167.5, places=3)
+        self.assertAlmostEqual(bounds.size.Z, 45.8, places=3)
 
     def test_stackable_lip_extends_above_the_cutout_infill(self) -> None:
-        self.assertAlmostEqual(self.shape.BoundingBox().zmax, 45.8, places=3)
+        self.assertAlmostEqual(self.shape.bounding_box().max.Z, 45.8, places=3)
 
     def test_profile_uses_measured_handle_and_bowl_widths(self) -> None:
         profile = dict(
@@ -68,22 +70,18 @@ class TeaspoonGeometryTests(unittest.TestCase):
         self.assertEqual(profile[1.00], 0.0)
 
     def test_spoon_pocket_keeps_a_two_millimeter_floor(self) -> None:
-        import cadquery as cq
-
         for x_position, y_position in ((0.0, -64.0), (0.0, 48.0), (14.0, 48.0)):
             with self.subTest(x_position=x_position, y_position=y_position):
-                self.assertFalse(self.shape.isInside(cq.Vector(x_position, y_position, 9.5), 1e-6))
-                self.assertTrue(self.shape.isInside(cq.Vector(x_position, y_position, 8.5), 1e-6))
+                self.assertFalse(self.shape.is_inside(Vector(x_position, y_position, 9.5), 1e-6))
+                self.assertTrue(self.shape.is_inside(Vector(x_position, y_position, 8.5), 1e-6))
 
     def test_wall_to_wall_finger_bay_crosses_the_lower_handle(self) -> None:
-        import cadquery as cq
-
         for x_position in (-18.0, 0.0, 18.0):
-            self.assertFalse(self.shape.isInside(cq.Vector(x_position, -31.0, 20.0), 1e-6))
-        self.assertTrue(self.shape.isInside(cq.Vector(-20.0, -31.0, 20.0), 1e-6))
-        self.assertTrue(self.shape.isInside(cq.Vector(20.0, -31.0, 20.0), 1e-6))
-        self.assertTrue(self.shape.isInside(cq.Vector(10.0, -47.0, 20.0), 1e-6))
-        self.assertTrue(self.shape.isInside(cq.Vector(10.0, -15.0, 20.0), 1e-6))
+            self.assertFalse(self.shape.is_inside(Vector(x_position, -31.0, 20.0), 1e-6))
+        self.assertTrue(self.shape.is_inside(Vector(-20.0, -31.0, 20.0), 1e-6))
+        self.assertTrue(self.shape.is_inside(Vector(20.0, -31.0, 20.0), 1e-6))
+        self.assertTrue(self.shape.is_inside(Vector(10.0, -47.0, 20.0), 1e-6))
+        self.assertTrue(self.shape.is_inside(Vector(10.0, -15.0, 20.0), 1e-6))
 
     def test_rejects_invalid_measurements_and_short_boxes(self) -> None:
         with self.assertRaisesRegex(ValueError, "positive integer"):
