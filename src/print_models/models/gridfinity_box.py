@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
+from print_models.cadquery_speedups import use_indexed_shape_lookup
 from print_models.dovetail import trapezoidal_panel
 
 NAME = "gridfinity_box"
@@ -162,6 +163,8 @@ class FractionalDividerGridfinityBox:
         solid: bool = False,
     ) -> None:
         from cqgridfinity import GridfinityBox
+
+        use_indexed_shape_lookup()
 
         class CustomGridfinityBox(GridfinityBox):
             def __init__(self, *args, **kwargs):
