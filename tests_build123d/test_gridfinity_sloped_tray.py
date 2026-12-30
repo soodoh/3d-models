@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 import unittest
 
-import cadquery as cq
+from build123d import Axis, Box, Part
 
 from print_models.catalog import load_models
 from print_models.models.gridfinity_sloped_tray import (
@@ -19,11 +19,15 @@ from print_models.models.gridfinity_sloped_tray import (
 )
 
 
+def _overlap_volume(first: Part, second: Part) -> float:
+    return sum(solid.volume for solid in (first & second).solids())
+
+
 class GridfinitySlopedTrayTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.tray = build()
-        cls.bounds = cls.tray.val().BoundingBox()
+        cls.bounds = cls.tray.bounding_box()
         clearance_y_min, clearance_y_max = _clearance_y_bounds_mm(
             surface_depth_mm=PARAMETERS["surface_depth_mm"],
             item_length_mm=PARAMETERS["item_length_mm"],
@@ -31,8 +35,8 @@ class GridfinitySlopedTrayTests(unittest.TestCase):
             fit_clearance_mm=PARAMETERS["fit_clearance_mm"],
             angle_degrees=PARAMETERS["angle_degrees"],
         )
-        usable_rear_y_mm = cls.bounds.ymax - PERIMETER_WALL_THICKNESS_MM
-        target_center_y_mm = (cls.bounds.ymin + usable_rear_y_mm) / 2.0
+        usable_rear_y_mm = cls.bounds.max.Y - PERIMETER_WALL_THICKNESS_MM
+        target_center_y_mm = (cls.bounds.min.Y + usable_rear_y_mm) / 2.0
         cls.tray_offset_y_mm = target_center_y_mm - (clearance_y_min + clearance_y_max) / 2.0
 
     def test_catalog_exposes_enclosed_fifteen_degree_defaults(self) -> None:
@@ -62,28 +66,26 @@ class GridfinitySlopedTrayTests(unittest.TestCase):
         self.assertLess(overall_height_mm, PARAMETERS["max_drawer_height_mm"])
 
     def test_default_is_one_printable_five_by_three_module(self) -> None:
-        self.assertEqual(self.tray.solids().size(), 1)
-        self.assertAlmostEqual(self.bounds.xlen, 5.0 * 42.0 - 0.5, places=3)
-        self.assertAlmostEqual(self.bounds.ylen, 3.0 * 42.0 - 0.5, places=3)
-        self.assertAlmostEqual(self.bounds.zmax, 37.7619, places=3)
+        self.assertEqual(len(self.tray.solids()), 1)
+        self.assertAlmostEqual(self.bounds.size.X, 5.0 * 42.0 - 0.5, places=3)
+        self.assertAlmostEqual(self.bounds.size.Y, 3.0 * 42.0 - 0.5, places=3)
+        self.assertAlmostEqual(self.bounds.max.Z, 37.7619, places=3)
 
     def test_width_is_parametric(self) -> None:
         narrow_tray = build(unit_width=2)
-        narrow_bounds = narrow_tray.val().BoundingBox()
+        narrow_bounds = narrow_tray.bounding_box()
 
-        self.assertEqual(narrow_tray.solids().size(), 1)
-        self.assertAlmostEqual(narrow_bounds.xlen, 2.0 * 42.0 - 0.5, places=3)
-        self.assertAlmostEqual(narrow_bounds.ylen, self.bounds.ylen, places=3)
-        self.assertAlmostEqual(narrow_bounds.zmax, self.bounds.zmax, places=3)
+        self.assertEqual(len(narrow_tray.solids()), 1)
+        self.assertAlmostEqual(narrow_bounds.size.X, 2.0 * 42.0 - 0.5, places=3)
+        self.assertAlmostEqual(narrow_bounds.size.Y, self.bounds.size.Y, places=3)
+        self.assertAlmostEqual(narrow_bounds.max.Z, self.bounds.max.Z, places=3)
 
     def test_slope_underside_is_solid_across_tray_width(self) -> None:
-        tray_width_mm = self.bounds.xlen - 2.0 * PERIMETER_WALL_THICKNESS_MM
-        support_probe = (
-            cq.Workplane("XY").box(tray_width_mm - 2.0, 0.4, 0.4).translate((0.0, 0.0, 10.0))
-        )
+        tray_width_mm = self.bounds.size.X - 2.0 * PERIMETER_WALL_THICKNESS_MM
+        support_probe = Box(tray_width_mm - 2.0, 0.4, 0.4).translate((0.0, 0.0, 10.0))
 
-        intersection_volume = self.tray.val().intersect(support_probe.val()).Volume()
-        self.assertAlmostEqual(intersection_volume, support_probe.val().Volume(), places=3)
+        intersection_volume = _overlap_volume(self.tray, support_probe)
+        self.assertAlmostEqual(intersection_volume, support_probe.volume, places=3)
 
     def test_clearance_envelope_is_centered_between_front_and_back_limits(self) -> None:
         clearance_y_min, clearance_y_max = _clearance_y_bounds_mm(
@@ -94,28 +96,24 @@ class GridfinitySlopedTrayTests(unittest.TestCase):
             angle_degrees=PARAMETERS["angle_degrees"],
             tray_offset_y_mm=self.tray_offset_y_mm,
         )
-        front_margin_mm = clearance_y_min - self.bounds.ymin
-        rear_margin_mm = self.bounds.ymax - PERIMETER_WALL_THICKNESS_MM - clearance_y_max
+        front_margin_mm = clearance_y_min - self.bounds.min.Y
+        rear_margin_mm = self.bounds.max.Y - PERIMETER_WALL_THICKNESS_MM - clearance_y_max
 
         self.assertGreater(front_margin_mm, 0.0)
         self.assertAlmostEqual(front_margin_mm, rear_margin_mm, places=6)
 
     def test_left_right_and_back_walls_are_closed_above_the_base(self) -> None:
-        back_probe = (
-            cq.Workplane("XY")
-            .box(self.bounds.xlen - 2.0, 0.4, 24.0)
-            .translate((0.0, self.bounds.ymax - 0.2, 28.0))
+        back_probe = Box(self.bounds.size.X - 2.0, 0.4, 24.0).translate(
+            (0.0, self.bounds.max.Y - 0.2, 28.0)
         )
-        left_probe = (
-            cq.Workplane("XY")
-            .box(0.4, self.bounds.ylen - 2.0, 16.0)
-            .translate((self.bounds.xmin + 0.2, 0.0, 22.0))
+        left_probe = Box(0.4, self.bounds.size.Y - 2.0, 16.0).translate(
+            (self.bounds.min.X + 0.2, 0.0, 22.0)
         )
-        right_probe = left_probe.translate((self.bounds.xlen - 0.4, 0.0, 0.0))
+        right_probe = left_probe.translate((self.bounds.size.X - 0.4, 0.0, 0.0))
 
-        self.assertGreater(self.tray.val().intersect(back_probe.val()).Volume(), 1500.0)
-        self.assertGreater(self.tray.val().intersect(left_probe.val()).Volume(), 100.0)
-        self.assertGreater(self.tray.val().intersect(right_probe.val()).Volume(), 100.0)
+        self.assertGreater(_overlap_volume(self.tray, back_probe), 1500.0)
+        self.assertGreater(_overlap_volume(self.tray, left_probe), 100.0)
+        self.assertGreater(_overlap_volume(self.tray, right_probe), 100.0)
 
     def test_perimeter_walls_terminate_on_the_slope_plane(self) -> None:
         angle_radians = math.radians(PARAMETERS["angle_degrees"])
@@ -127,40 +125,32 @@ class GridfinitySlopedTrayTests(unittest.TestCase):
         def slope_z_mm(y_mm: float) -> float:
             return (y_mm - self.tray_offset_y_mm) * math.tan(angle_radians) + translation_z_mm
 
-        low_side_y_mm = self.bounds.ymin + 15.0
+        low_side_y_mm = self.bounds.min.Y + 15.0
         wall_locations = (
-            (self.bounds.xmin + 0.2, low_side_y_mm),
-            (self.bounds.xmax - 0.2, low_side_y_mm),
-            (self.bounds.xmin + 0.2, 0.0),
-            (self.bounds.xmax - 0.2, 0.0),
-            (0.0, self.bounds.ymax - PERIMETER_WALL_THICKNESS_MM + 0.2),
-            (0.0, self.bounds.ymax - 0.2),
+            (self.bounds.min.X + 0.2, low_side_y_mm),
+            (self.bounds.max.X - 0.2, low_side_y_mm),
+            (self.bounds.min.X + 0.2, 0.0),
+            (self.bounds.max.X - 0.2, 0.0),
+            (0.0, self.bounds.max.Y - PERIMETER_WALL_THICKNESS_MM + 0.2),
+            (0.0, self.bounds.max.Y - 0.2),
         )
         for x_mm, y_mm in wall_locations:
             slope_z = slope_z_mm(y_mm)
-            below_probe = (
-                cq.Workplane("XY").box(0.2, 0.2, 0.2).translate((x_mm, y_mm, slope_z - 0.1))
-            )
+            below_probe = Box(0.2, 0.2, 0.2).translate((x_mm, y_mm, slope_z - 0.1))
             above_probe = below_probe.translate((0.0, 0.0, 0.3))
 
-            self.assertGreater(self.tray.val().intersect(below_probe.val()).Volume(), 0.001)
-            self.assertAlmostEqual(
-                self.tray.val().intersect(above_probe.val()).Volume(), 0.0, places=6
-            )
+            self.assertGreater(_overlap_volume(self.tray, below_probe), 0.001)
+            self.assertAlmostEqual(_overlap_volume(self.tray, above_probe), 0.0, places=6)
 
     def test_front_stop_is_full_width_and_matches_four_u_height(self) -> None:
-        probe_y_mm = self.bounds.ymin + 4.2
-        below_top_probe = (
-            cq.Workplane("XY")
-            .box(self.bounds.xlen - 2.0, 0.4, 0.2)
-            .translate((0.0, probe_y_mm, FRONT_WALL_TOP_Z_MM - 0.1))
+        probe_y_mm = self.bounds.min.Y + 4.2
+        below_top_probe = Box(self.bounds.size.X - 2.0, 0.4, 0.2).translate(
+            (0.0, probe_y_mm, FRONT_WALL_TOP_Z_MM - 0.1)
         )
         above_top_probe = below_top_probe.translate((0.0, 0.0, 0.3))
 
-        self.assertGreater(self.tray.val().intersect(below_top_probe.val()).Volume(), 15.0)
-        self.assertAlmostEqual(
-            self.tray.val().intersect(above_top_probe.val()).Volume(), 0.0, places=6
-        )
+        self.assertGreater(_overlap_volume(self.tray, below_top_probe), 15.0)
+        self.assertAlmostEqual(_overlap_volume(self.tray, above_top_probe), 0.0, places=6)
 
     def test_four_nominal_square_jars_fit_in_one_row(self) -> None:
         angle_degrees = PARAMETERS["angle_degrees"]
@@ -171,13 +161,12 @@ class GridfinitySlopedTrayTests(unittest.TestCase):
         )
         jar_front_y_mm = -surface_depth_mm / 2.0 + BOOLEAN_OVERLAP_MM
         jar_center_y_mm = jar_front_y_mm + PARAMETERS["item_length_mm"] / 2.0
-        inner_side_x_mm = self.bounds.xmax - PERIMETER_WALL_THICKNESS_MM
-        inner_back_y_mm = self.bounds.ymax - PERIMETER_WALL_THICKNESS_MM
+        inner_side_x_mm = self.bounds.max.X - PERIMETER_WALL_THICKNESS_MM
+        inner_back_y_mm = self.bounds.max.Y - PERIMETER_WALL_THICKNESS_MM
 
         for x_mm in (-76.5, -25.5, 25.5, 76.5):
             jar = (
-                cq.Workplane("XY")
-                .box(
+                Box(
                     PARAMETERS["item_width_mm"],
                     PARAMETERS["item_length_mm"],
                     PARAMETERS["item_height_mm"],
@@ -189,17 +178,17 @@ class GridfinitySlopedTrayTests(unittest.TestCase):
                         PARAMETERS["item_height_mm"] / 2.0,
                     )
                 )
-                .rotate((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), angle_degrees)
+                .rotate(Axis.X, angle_degrees)
                 .translate((0.0, self.tray_offset_y_mm, translation_z_mm))
             )
-            jar_bounds = jar.val().BoundingBox()
+            jar_bounds = jar.bounding_box()
 
-            self.assertGreaterEqual(jar_bounds.xmin, -inner_side_x_mm)
-            self.assertLessEqual(jar_bounds.xmax, inner_side_x_mm)
-            self.assertGreaterEqual(jar_bounds.ymin, self.bounds.ymin)
-            self.assertLessEqual(jar_bounds.ymax, inner_back_y_mm)
-            self.assertLess(jar_bounds.zmax, PARAMETERS["max_drawer_height_mm"])
-            self.assertAlmostEqual(self.tray.val().intersect(jar.val()).Volume(), 0.0, places=3)
+            self.assertGreaterEqual(jar_bounds.min.X, -inner_side_x_mm)
+            self.assertLessEqual(jar_bounds.max.X, inner_side_x_mm)
+            self.assertGreaterEqual(jar_bounds.min.Y, self.bounds.min.Y)
+            self.assertLessEqual(jar_bounds.max.Y, inner_back_y_mm)
+            self.assertLess(jar_bounds.max.Z, PARAMETERS["max_drawer_height_mm"])
+            self.assertAlmostEqual(_overlap_volume(self.tray, jar), 0.0, places=3)
 
     def test_rejects_geometry_that_breaks_tray_policy(self) -> None:
         with self.assertRaisesRegex(ValueError, "above max_drawer_height_mm"):

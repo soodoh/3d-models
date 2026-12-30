@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-import cadquery as cq
+from build123d import Vector
 
 from print_models.catalog import load_models
 from print_models.models import gridfinity_irregular_box
@@ -20,10 +20,10 @@ class GridfinityIrregularBoxTests(unittest.TestCase):
         cls.parts = gridfinity_irregular_box.build()
 
     def assert_inside(self, x: float, y: float, z: float) -> None:
-        self.assertTrue(self.whole_box.val().isInside(cq.Vector(x, y, z), 1e-5))
+        self.assertTrue(self.whole_box.is_inside(Vector(x, y, z), 1e-5))
 
     def assert_outside(self, x: float, y: float, z: float) -> None:
-        self.assertFalse(self.whole_box.val().isInside(cq.Vector(x, y, z), 1e-5))
+        self.assertFalse(self.whole_box.is_inside(Vector(x, y, z), 1e-5))
 
     def test_registered_with_fixed_split_output_names(self) -> None:
         self.assertIn(gridfinity_irregular_box.NAME, load_models())
@@ -47,10 +47,10 @@ class GridfinityIrregularBoxTests(unittest.TestCase):
                 self.assert_outside(x, 42.0, floor_z)
                 self.assert_outside(x, -42.0, floor_z)
 
-        bounding_box = self.whole_box.val().BoundingBox()
-        self.assertAlmostEqual(bounding_box.xlen, 293.5, places=6)
-        self.assertAlmostEqual(bounding_box.ylen, 125.5, places=6)
-        self.assertAlmostEqual(bounding_box.zlen, 45.8, places=6)
+        bounding_box = self.whole_box.bounding_box()
+        self.assertAlmostEqual(bounding_box.size.X, 293.5, places=6)
+        self.assertAlmostEqual(bounding_box.size.Y, 125.5, places=6)
+        self.assertAlmostEqual(bounding_box.size.Z, 45.8, places=6)
 
     def test_shared_boundaries_are_open_through_the_full_height(self) -> None:
         for z in (7.1, 20.0, 44.0, 45.7):
@@ -105,32 +105,32 @@ class GridfinityIrregularBoxTests(unittest.TestCase):
     def test_splits_final_open_one_by_two_section_as_second_part(self) -> None:
         primary = self.parts["3x3_plus_1x4x6u_primary"]
         second_part = self.parts["3x3_plus_1x4x6u_second_1x2_open"]
-        primary_bounds = primary.val().BoundingBox()
-        second_part_bounds = second_part.val().BoundingBox()
+        primary_bounds = primary.bounding_box()
+        second_part_bounds = second_part.bounding_box()
 
-        self.assertAlmostEqual(primary_bounds.xmax, gridfinity_irregular_box.PART_SPLIT_X_MM)
-        self.assertAlmostEqual(second_part_bounds.xmin, gridfinity_irregular_box.PART_SPLIT_X_MM)
-        self.assertAlmostEqual(primary_bounds.xlen, 209.75, places=6)
-        self.assertAlmostEqual(primary_bounds.ylen, 125.5, places=6)
-        self.assertAlmostEqual(second_part_bounds.xlen, 83.75, places=6)
-        self.assertAlmostEqual(second_part_bounds.ylen, 41.5, places=6)
+        self.assertAlmostEqual(primary_bounds.max.X, gridfinity_irregular_box.PART_SPLIT_X_MM)
+        self.assertAlmostEqual(second_part_bounds.min.X, gridfinity_irregular_box.PART_SPLIT_X_MM)
+        self.assertAlmostEqual(primary_bounds.size.X, 209.75, places=6)
+        self.assertAlmostEqual(primary_bounds.size.Y, 125.5, places=6)
+        self.assertAlmostEqual(second_part_bounds.size.X, 83.75, places=6)
+        self.assertAlmostEqual(second_part_bounds.size.Y, 41.5, places=6)
 
         for z in (7.1, 20.0, 44.0):
             with self.subTest(z=z):
                 self.assertFalse(
-                    second_part.val().isInside(
-                        cq.Vector(gridfinity_irregular_box.PART_SPLIT_X_MM + 0.1, 0.0, z),
+                    second_part.is_inside(
+                        Vector(gridfinity_irregular_box.PART_SPLIT_X_MM + 0.1, 0.0, z),
                         1e-5,
                     )
                 )
 
     def test_split_parts_are_valid_and_preserve_whole_volume(self) -> None:
         for part in self.parts.values():
-            self.assertTrue(part.val().isValid())
-            self.assertEqual(len(part.solids().vals()), 1)
+            self.assertTrue(part.is_valid)
+            self.assertEqual(len(part.solids()), 1)
 
-        split_volume = sum(part.val().Volume() for part in self.parts.values())
-        self.assertAlmostEqual(split_volume, self.whole_box.val().Volume(), places=3)
+        split_volume = sum(part.volume for part in self.parts.values())
+        self.assertAlmostEqual(split_volume, self.whole_box.volume, places=3)
 
     def test_validates_parameters(self) -> None:
         for invalid_height in (True, 0, 1.5):

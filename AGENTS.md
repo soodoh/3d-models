@@ -52,13 +52,11 @@ MODEL=gridfinity_shims
 - `src/print_models/cli.py`: model description, parameter parsing, and export behavior.
 - `preview.py`: geometry inspection, preview rendering, and export helper.
 - `src/print_models/gridfinity.py`: Gridfinity bins, filled decks, and baseplates in build123d.
-- `src/print_models/models/_cadquery_gridfinity_box.py`: CadQuery box kept only for models that are not ported yet. Do not use it in new code.
 - `src/print_models/shapes.py`: measuring, exporting, and drawing results from either CAD library.
 - `tests/`: `unittest` tests, including geometry-policy coverage.
 - `tests_build123d/`: tests for build123d code, run as a separate process.
 - `docs/stl_validation.md`: baseline-mesh comparison procedure.
 - `scripts/geometry_baseline.py`: checks each model's measurements against `tests/geometry_baselines.json`.
-- `src/print_models/cadquery_speedups.py`: temporary workaround for a slow CadQuery lookup.
 - `scripts/validate_stl_match.py`: lightweight bidirectional STL comparison tool.
 - `exports/source/`: local reference meshes and images when present; treat them as validation inputs, not editable model source.
 

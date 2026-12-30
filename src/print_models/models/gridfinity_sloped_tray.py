@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import math
+from typing import TYPE_CHECKING
 
-from print_models.models._cadquery_gridfinity_box import FractionalDividerGridfinityBox
+if TYPE_CHECKING:
+    from build123d import Part
 
 NAME = "gridfinity_sloped_tray"
+CAD_LIBRARY = "build123d"
 DESCRIPTION = (
     "Parametrically wide, 3U-deep Gridfinity tray with a solid-backed sloped surface and a "
     "bottom cradle wall."
@@ -95,8 +98,6 @@ def _build_solid_slope_support(
     angle_degrees: float,
 ):
     """Build a full-width solid wedge from the base to the sloped panel underside."""
-    import cadquery as cq
-
     angle_radians = math.radians(angle_degrees)
     panel_vertical_thickness = PANEL_THICKNESS_MM / math.cos(angle_radians)
 
@@ -112,18 +113,14 @@ def _build_solid_slope_support(
     if front_top_z <= BASE_CONNECT_Z_MM or rear_top_z <= BASE_CONNECT_Z_MM:
         raise ValueError("The sloped panel is too low to connect its solid support to the base.")
 
-    return (
-        cq.Workplane("YZ")
-        .polyline(
-            (
-                (front_y_mm, BASE_CONNECT_Z_MM),
-                (rear_y_mm, BASE_CONNECT_Z_MM),
-                (rear_y_mm, rear_top_z),
-                (front_y_mm, front_top_z),
-            )
-        )
-        .close()
-        .extrude(width_mm / 2.0, both=True)
+    return _extrude_across_width(
+        (
+            (front_y_mm, BASE_CONNECT_Z_MM),
+            (rear_y_mm, BASE_CONNECT_Z_MM),
+            (rear_y_mm, rear_top_z),
+            (front_y_mm, front_top_z),
+        ),
+        width_mm,
     )
 
 
@@ -135,31 +132,25 @@ def _build_side_wall(
     tray_offset_y_mm: float,
     translation_z_mm: float,
     angle_degrees: float,
-):
+) -> Part:
     """Build one closed side wall whose outer face follows the Gridfinity perimeter."""
-    import cadquery as cq
+    from build123d import Pos
 
     angle_radians = math.radians(angle_degrees)
 
     def wall_top_z(y_mm: float) -> float:
         return (y_mm - tray_offset_y_mm) * math.tan(angle_radians) + translation_z_mm
 
-    front_top_z = wall_top_z(front_y_mm)
-    rear_top_z = wall_top_z(rear_y_mm)
-    return (
-        cq.Workplane("YZ")
-        .polyline(
-            (
-                (front_y_mm, BASE_CONNECT_Z_MM),
-                (rear_y_mm, BASE_CONNECT_Z_MM),
-                (rear_y_mm, rear_top_z),
-                (front_y_mm, front_top_z),
-            )
-        )
-        .close()
-        .extrude(PERIMETER_WALL_THICKNESS_MM / 2.0, both=True)
-        .translate((x_mm, 0.0, 0.0))
+    wall = _extrude_across_width(
+        (
+            (front_y_mm, BASE_CONNECT_Z_MM),
+            (rear_y_mm, BASE_CONNECT_Z_MM),
+            (rear_y_mm, wall_top_z(rear_y_mm)),
+            (front_y_mm, wall_top_z(front_y_mm)),
+        ),
+        PERIMETER_WALL_THICKNESS_MM,
     )
+    return Pos(x_mm, 0.0, 0.0) * wall
 
 
 def _build_back_wall(
@@ -169,44 +160,75 @@ def _build_back_wall(
     tray_offset_y_mm: float,
     translation_z_mm: float,
     angle_degrees: float,
-):
+) -> Part:
     """Build a full-width closed rear wall whose top follows the tray slope."""
-    import cadquery as cq
-
     angle_radians = math.radians(angle_degrees)
     front_y_mm = rear_y_mm - PERIMETER_WALL_THICKNESS_MM
 
     def wall_top_z(y_mm: float) -> float:
         return (y_mm - tray_offset_y_mm) * math.tan(angle_radians) + translation_z_mm
 
-    return (
-        cq.Workplane("YZ")
-        .polyline(
-            (
-                (front_y_mm, BASE_CONNECT_Z_MM),
-                (rear_y_mm, BASE_CONNECT_Z_MM),
-                (rear_y_mm, wall_top_z(rear_y_mm)),
-                (front_y_mm, wall_top_z(front_y_mm)),
-            )
-        )
-        .close()
-        .extrude(width_mm / 2.0, both=True)
+    return _extrude_across_width(
+        (
+            (front_y_mm, BASE_CONNECT_Z_MM),
+            (rear_y_mm, BASE_CONNECT_Z_MM),
+            (rear_y_mm, wall_top_z(rear_y_mm)),
+            (front_y_mm, wall_top_z(front_y_mm)),
+        ),
+        width_mm,
     )
 
 
 def _build_rounded_footprint_mask(
-    *, width_mm: float, depth_mm: float, bottom_z_mm: float, height_mm: float
-):
+    *,
+    width_mm: float,
+    depth_mm: float,
+    bottom_z_mm: float,
+    height_mm: float,
+    corner_radius_mm: float = OUTER_CORNER_RADIUS_MM,
+) -> Part:
     """Build a Gridfinity-sized clipping prism with typical rounded exterior corners."""
-    import cadquery as cq
+    from build123d import Pos, RectangleRounded, extrude
 
-    return (
-        cq.Workplane("XY")
-        .box(width_mm, depth_mm, height_mm, centered=(True, True, False))
-        .translate((0.0, 0.0, bottom_z_mm))
-        .edges("|Z")
-        .fillet(OUTER_CORNER_RADIUS_MM)
+    footprint = RectangleRounded(width_mm, depth_mm, corner_radius_mm)
+    return extrude(Pos(0.0, 0.0, bottom_z_mm) * footprint, amount=height_mm)
+
+
+def _extrude_across_width(profile_yz: tuple[tuple[float, float], ...], width_mm: float) -> Part:
+    """Extrude a front-to-back profile, centered on X=0."""
+    from build123d import Plane, Polygon, extrude
+
+    return extrude(Plane.YZ * Polygon(*profile_yz, align=None), amount=width_mm / 2.0, both=True)
+
+
+def _build_base(*, unit_width: int, unit_depth: int, wall_thickness_mm: float) -> Part:
+    """Build bare Gridfinity feet joined by a slab that ends level with their tops."""
+    from print_models.gridfinity import (
+        BIN_CORNER_RADIUS_MM,
+        LIP_ABOVE_UNITS_MM,
+        block,
+        gridfinity_bin,
     )
+
+    module = gridfinity_bin(
+        unit_width, unit_depth, 1, wall=wall_thickness_mm, lip=False, solid=True
+    )
+    size = module.bounding_box().size
+    feet = module & block((size.X, size.Y), 0.0, GRIDFINITY_BASE_TOP_Z_MM)
+    slab = {"width_mm": size.X, "depth_mm": size.Y}
+    return feet + [
+        _build_rounded_footprint_mask(
+            **slab,
+            bottom_z_mm=LIP_ABOVE_UNITS_MM,
+            height_mm=GRIDFINITY_BASE_TOP_Z_MM - LIP_ABOVE_UNITS_MM,
+            corner_radius_mm=BIN_CORNER_RADIUS_MM,
+        ),
+        _build_rounded_footprint_mask(
+            **slab,
+            bottom_z_mm=BASE_CONNECT_Z_MM - BOOLEAN_OVERLAP_MM,
+            height_mm=GRIDFINITY_BASE_TOP_Z_MM - BASE_CONNECT_Z_MM + BOOLEAN_OVERLAP_MM,
+        ),
+    ]
 
 
 def _build_front_stop(
@@ -220,21 +242,15 @@ def _build_front_stop(
     contact_top_z_mm: float,
 ):
     """Build one solid front stop with an angled contact face and a flat top."""
-    import cadquery as cq
-
-    stop = (
-        cq.Workplane("YZ")
-        .polyline(
-            (
-                (front_y_mm, BASE_CONNECT_Z_MM),
-                (contact_bottom_y_mm, BASE_CONNECT_Z_MM),
-                (contact_bottom_y_mm, contact_bottom_z_mm),
-                (contact_top_y_mm, contact_top_z_mm),
-                (front_y_mm, contact_top_z_mm),
-            )
-        )
-        .close()
-        .extrude(width_mm / 2.0, both=True)
+    stop = _extrude_across_width(
+        (
+            (front_y_mm, BASE_CONNECT_Z_MM),
+            (contact_bottom_y_mm, BASE_CONNECT_Z_MM),
+            (contact_bottom_y_mm, contact_bottom_z_mm),
+            (contact_top_y_mm, contact_top_z_mm),
+            (front_y_mm, contact_top_z_mm),
+        ),
+        width_mm,
     )
     rounded_footprint = _build_rounded_footprint_mask(
         width_mm=width_mm,
@@ -242,7 +258,7 @@ def _build_front_stop(
         bottom_z_mm=BASE_CONNECT_Z_MM - BOOLEAN_OVERLAP_MM,
         height_mm=(contact_top_z_mm - BASE_CONNECT_Z_MM + 2.0 * BOOLEAN_OVERLAP_MM),
     )
-    return stop.intersect(rounded_footprint)
+    return stop & rounded_footprint
 
 
 def build(
@@ -260,7 +276,7 @@ def build(
     wall_thickness_mm: float = 1.0,
 ):
     """Build a continuous sloped tray whose slope is solid down to the base."""
-    import cadquery as cq
+    from build123d import Align, Axis, Box, Pos
 
     _validate_parameters(
         unit_width=unit_width,
@@ -290,30 +306,14 @@ def build(
             f"above max_drawer_height_mm={max_drawer_height_mm:g}."
         )
 
-    base = FractionalDividerGridfinityBox(
-        unit_width=unit_width,
-        unit_depth=unit_depth,
-        unit_height=unit_height,
-        horizontal_specs=(),
-        vertical_specs=(),
-        wall_thickness_mm=wall_thickness_mm,
-        divider_thickness_mm=1.2,
-        scoops=False,
-        lip_enabled=False,
-    ).render()
-    base_bounds = base.val().BoundingBox()
-    base = base.union(
-        _build_rounded_footprint_mask(
-            width_mm=base_bounds.xlen,
-            depth_mm=base_bounds.ylen,
-            bottom_z_mm=BASE_CONNECT_Z_MM - BOOLEAN_OVERLAP_MM,
-            height_mm=(GRIDFINITY_BASE_TOP_Z_MM - BASE_CONNECT_Z_MM + BOOLEAN_OVERLAP_MM),
-        )
-    ).clean()
-    tray_width_mm = base_bounds.xlen - 2.0 * PERIMETER_WALL_THICKNESS_MM
+    base = _build_base(
+        unit_width=unit_width, unit_depth=unit_depth, wall_thickness_mm=wall_thickness_mm
+    )
+    base_bounds = base.bounding_box()
+    tray_width_mm = base_bounds.size.X - 2.0 * PERIMETER_WALL_THICKNESS_MM
     if item_width_mm + 2.0 * fit_clearance_mm > tray_width_mm:
         raise ValueError("The item width does not fit the selected Gridfinity tray width.")
-    if clearance_depth_mm > base_bounds.ylen:
+    if clearance_depth_mm > base_bounds.size.Y:
         raise ValueError("The inclined item does not fit the fixed 3U tray depth.")
     if item_length_mm + 2.0 * fit_clearance_mm > surface_depth_mm:
         raise ValueError("surface_depth_mm is too short for the item length and fit clearance.")
@@ -326,29 +326,30 @@ def build(
         fit_clearance_mm=fit_clearance_mm,
         angle_degrees=angle_degrees,
     )
-    usable_rear_y_mm = base_bounds.ymax - PERIMETER_WALL_THICKNESS_MM
-    target_clearance_center_y_mm = (base_bounds.ymin + usable_rear_y_mm) / 2.0
+    usable_rear_y_mm = base_bounds.max.Y - PERIMETER_WALL_THICKNESS_MM
+    target_clearance_center_y_mm = (base_bounds.min.Y + usable_rear_y_mm) / 2.0
     tray_offset_y_mm = target_clearance_center_y_mm - (clearance_y_min + clearance_y_max) / 2.0
     clearance_y_min += tray_offset_y_mm
     clearance_y_max += tray_offset_y_mm
-    if clearance_y_min < base_bounds.ymin or clearance_y_max > usable_rear_y_mm:
+    if clearance_y_min < base_bounds.min.Y or clearance_y_max > usable_rear_y_mm:
         raise ValueError("The inclined item clearance envelope does not fit inside the tray walls.")
 
-    panel = (
-        cq.Workplane("XY")
-        .box(tray_width_mm, surface_depth_mm, PANEL_THICKNESS_MM)
-        .translate((0.0, 0.0, -PANEL_THICKNESS_MM / 2.0))
+    panel = Box(
+        tray_width_mm,
+        surface_depth_mm,
+        PANEL_THICKNESS_MM,
+        align=(Align.CENTER, Align.CENTER, Align.MAX),
     )
     translation_z_mm = support_front_z_mm + surface_depth_mm * math.sin(angle_radians) / 2.0
-    positioned_panel = panel.rotate((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), angle_degrees).translate(
-        (0.0, tray_offset_y_mm, translation_z_mm)
+    positioned_panel = Pos(0.0, tray_offset_y_mm, translation_z_mm) * panel.rotate(
+        Axis.X, angle_degrees
     )
-    tray_bounds = positioned_panel.val().BoundingBox()
+    tray_bounds = positioned_panel.bounding_box()
     if (
-        tray_bounds.xmin < base_bounds.xmin
-        or tray_bounds.xmax > base_bounds.xmax
-        or tray_bounds.ymin < base_bounds.ymin
-        or tray_bounds.ymax > base_bounds.ymax
+        tray_bounds.min.X < base_bounds.min.X
+        or tray_bounds.max.X > base_bounds.max.X
+        or tray_bounds.min.Y < base_bounds.min.Y
+        or tray_bounds.max.Y > base_bounds.max.Y
     ):
         raise ValueError("The tray surface extends outside the Gridfinity footprint.")
 
@@ -371,61 +372,52 @@ def build(
         + tray_offset_y_mm
     )
 
-    result = base.union(positioned_panel)
-    result = result.union(
-        _build_solid_slope_support(
-            width_mm=tray_width_mm,
-            front_y_mm=front_support_y_mm,
-            rear_y_mm=rear_support_y_mm,
-            tray_offset_y_mm=tray_offset_y_mm,
-            translation_z_mm=translation_z_mm,
-            angle_degrees=angle_degrees,
-        )
+    result = base + positioned_panel
+    result += _build_solid_slope_support(
+        width_mm=tray_width_mm,
+        front_y_mm=front_support_y_mm,
+        rear_y_mm=rear_support_y_mm,
+        tray_offset_y_mm=tray_offset_y_mm,
+        translation_z_mm=translation_z_mm,
+        angle_degrees=angle_degrees,
     )
 
     for x_mm in (
-        base_bounds.xmin + PERIMETER_WALL_THICKNESS_MM / 2.0,
-        base_bounds.xmax - PERIMETER_WALL_THICKNESS_MM / 2.0,
+        base_bounds.min.X + PERIMETER_WALL_THICKNESS_MM / 2.0,
+        base_bounds.max.X - PERIMETER_WALL_THICKNESS_MM / 2.0,
     ):
-        result = result.union(
-            _build_side_wall(
-                x_mm=x_mm,
-                front_y_mm=base_bounds.ymin,
-                rear_y_mm=base_bounds.ymax,
-                tray_offset_y_mm=tray_offset_y_mm,
-                translation_z_mm=translation_z_mm,
-                angle_degrees=angle_degrees,
-            )
-        )
-    result = result.union(
-        _build_back_wall(
-            width_mm=base_bounds.xlen,
-            rear_y_mm=base_bounds.ymax,
+        result += _build_side_wall(
+            x_mm=x_mm,
+            front_y_mm=base_bounds.min.Y,
+            rear_y_mm=base_bounds.max.Y,
             tray_offset_y_mm=tray_offset_y_mm,
             translation_z_mm=translation_z_mm,
             angle_degrees=angle_degrees,
         )
+    result += _build_back_wall(
+        width_mm=base_bounds.size.X,
+        rear_y_mm=base_bounds.max.Y,
+        tray_offset_y_mm=tray_offset_y_mm,
+        translation_z_mm=translation_z_mm,
+        angle_degrees=angle_degrees,
     )
-    result = result.union(
-        _build_front_stop(
-            width_mm=base_bounds.xlen,
-            footprint_depth_mm=base_bounds.ylen,
-            front_y_mm=base_bounds.ymin,
-            contact_bottom_y_mm=contact_bottom_y_mm,
-            contact_bottom_z_mm=contact_bottom_z_mm,
-            contact_top_y_mm=contact_top_y_mm,
-            contact_top_z_mm=contact_top_z_mm,
-        )
+    result += _build_front_stop(
+        width_mm=base_bounds.size.X,
+        footprint_depth_mm=base_bounds.size.Y,
+        front_y_mm=base_bounds.min.Y,
+        contact_bottom_y_mm=contact_bottom_y_mm,
+        contact_bottom_z_mm=contact_bottom_z_mm,
+        contact_top_y_mm=contact_top_y_mm,
+        contact_top_z_mm=contact_top_z_mm,
     )
     rounded_envelope = _build_rounded_footprint_mask(
-        width_mm=base_bounds.xlen,
-        depth_mm=base_bounds.ylen,
+        width_mm=base_bounds.size.X,
+        depth_mm=base_bounds.size.Y,
         bottom_z_mm=-BOOLEAN_OVERLAP_MM,
         height_mm=max_drawer_height_mm + 2.0 * BOOLEAN_OVERLAP_MM,
     )
-    result = base.union(result.intersect(rounded_envelope)).clean()
-    result_bounds = result.val().BoundingBox()
-    if result_bounds.zmax > max_drawer_height_mm:
+    result = base + (result & rounded_envelope)
+    if result.bounding_box().max.Z > max_drawer_height_mm:
         raise ValueError("The tray itself exceeds max_drawer_height_mm.")
     return result
 

@@ -4,13 +4,15 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from math import cos, pi, sin
+from typing import TYPE_CHECKING
 
-from print_models.models._cadquery_gridfinity_box import (
-    FractionalDividerGridfinityBox,
-    split_filled_gridfinity_cradle,
-)
+from print_models.models.gridfinity_box import _split_rendered_part
+
+if TYPE_CHECKING:
+    from build123d import Part
 
 NAME = "gridfinity_silverware_set"
+CAD_LIBRARY = "build123d"
 DESCRIPTION = (
     "Split fitted lipless Gridfinity modules for eight Cambridge Beacon salad forks, dinner forks, "
     "teaspoons, dinner spoons, dinner knives, and full-profile steak knives."
@@ -540,9 +542,7 @@ def build(
             fork_module,
             unit_width=fork_unit_width,
             unit_depth=unit_depth,
-            unit_height=unit_height,
             split_depth_u=split_depth_u,
-            wall_thickness_mm=wall_thickness_mm,
         )
     )
     parts.update(
@@ -551,9 +551,7 @@ def build(
             spoon_module,
             unit_width=spoon_unit_width,
             unit_depth=unit_depth,
-            unit_height=unit_height,
             split_depth_u=split_depth_u,
-            wall_thickness_mm=wall_thickness_mm,
         )
     )
     parts.update(
@@ -562,9 +560,7 @@ def build(
             knife_module,
             unit_width=knife_unit_width,
             unit_depth=unit_depth,
-            unit_height=unit_height,
             split_depth_u=split_depth_u,
-            wall_thickness_mm=wall_thickness_mm,
         )
     )
     parts.update(
@@ -573,9 +569,7 @@ def build(
             steak_knife_module,
             unit_width=steak_knife_unit_width,
             unit_depth=unit_depth,
-            unit_height=unit_height,
             split_depth_u=split_depth_u,
-            wall_thickness_mm=wall_thickness_mm,
         )
     )
     return parts
@@ -600,7 +594,7 @@ def _build_stacked_utensil_module(
     cavity_offsets_mm: Sequence[tuple[float, float]] | None = None,
     stacking_lip_enabled: bool = STACKING_LIP_ENABLED,
 ):
-    from cqgridfinity import GR_BASE_HEIGHT, GR_FLOOR
+    from print_models.gridfinity import BIN_FLOOR_Z, box_between
 
     box = _render_empty_module(
         unit_width=unit_width,
@@ -609,13 +603,13 @@ def _build_stacked_utensil_module(
         wall_thickness_mm=wall_thickness_mm,
         stacking_lip_enabled=stacking_lip_enabled,
     )
-    bounds = box.val().BoundingBox()
-    floor_top_z = GR_BASE_HEIGHT + GR_FLOOR
+    bounds = box.bounding_box()
+    floor_top_z = BIN_FLOOR_Z
     deck_top_z = unit_height * GRIDFINITY_HEIGHT_UNIT_MM
-    inner_x_min = bounds.xmin + wall_thickness_mm
-    inner_x_max = bounds.xmax - wall_thickness_mm
-    inner_y_min = bounds.ymin + wall_thickness_mm
-    inner_y_max = bounds.ymax - wall_thickness_mm
+    inner_x_min = bounds.min.X + wall_thickness_mm
+    inner_x_max = bounds.max.X - wall_thickness_mm
+    inner_y_min = bounds.min.Y + wall_thickness_mm
+    inner_y_max = bounds.max.Y - wall_thickness_mm
 
     cleared_widths = tuple(spec[0] + 2.0 * fit_clearance_mm for spec in utensil_specs)
     if cavity_offsets_mm is None:
@@ -669,24 +663,24 @@ def _build_stacked_utensil_module(
             lead_in_depth_mm=lead_in_depth_mm,
             handle_lift_mm=handle_lift_mm,
         )
-        fitted_bounds = fitted_cavity.val().BoundingBox()
+        fitted_bounds = fitted_cavity.bounding_box()
         if (
-            fitted_bounds.xmin < inner_x_min + MINIMUM_DECK_RING_MM
-            or fitted_bounds.xmax > inner_x_max - MINIMUM_DECK_RING_MM
-            or fitted_bounds.ymin < inner_y_min + MINIMUM_DECK_RING_MM
-            or fitted_bounds.ymax > inner_y_max - MINIMUM_DECK_RING_MM
+            fitted_bounds.min.X < inner_x_min + MINIMUM_DECK_RING_MM
+            or fitted_bounds.max.X > inner_x_max - MINIMUM_DECK_RING_MM
+            or fitted_bounds.min.Y < inner_y_min + MINIMUM_DECK_RING_MM
+            or fitted_bounds.max.Y > inner_y_max - MINIMUM_DECK_RING_MM
         ):
             raise ValueError("A utensil cavity does not leave the required surrounding deck ring.")
-        lead_in_bounds = cavity.val().BoundingBox()
+        lead_in_bounds = cavity.bounding_box()
         if (
-            lead_in_bounds.xmin < inner_x_min
-            or lead_in_bounds.xmax > inner_x_max
-            or lead_in_bounds.ymin < inner_y_min
-            or lead_in_bounds.ymax > inner_y_max
+            lead_in_bounds.min.X < inner_x_min
+            or lead_in_bounds.max.X > inner_x_max
+            or lead_in_bounds.min.Y < inner_y_min
+            or lead_in_bounds.max.Y > inner_y_max
         ):
             raise ValueError("A utensil lead-in intersects the module wall.")
         if any(
-            fitted_cavity.val().distance(existing_cavity.val()) < cavity_gap_mm
+            fitted_cavity.distance_to(existing_cavity) < cavity_gap_mm
             for existing_cavity in fitted_cavities
         ):
             raise ValueError("The fitted utensil cavities do not leave the required gap.")
@@ -703,31 +697,23 @@ def _build_stacked_utensil_module(
         lead_in_depth_mm=lead_in_depth_mm,
         handle_lift_mm=handle_lift_mm,
     )
-    grab_bay_bounds = grab_bay.val().BoundingBox()
+    grab_bay_bounds = grab_bay.bounding_box()
     if (
-        grab_bay_bounds.xmin < inner_x_min - 1e-6
-        or grab_bay_bounds.xmax > inner_x_max + 1e-6
-        or grab_bay_bounds.ymin < inner_y_min
-        or grab_bay_bounds.ymax > 0.0
+        grab_bay_bounds.min.X < inner_x_min - 1e-6
+        or grab_bay_bounds.max.X > inner_x_max + 1e-6
+        or grab_bay_bounds.min.Y < inner_y_min
+        or grab_bay_bounds.max.Y > 0.0
     ):
         raise ValueError("The unified utensil grab bay must remain inside the lower module half.")
-    if any(grab_bay.val().distance(cavity.val()) > 1e-6 for cavity in fitted_cavities):
+    if any(grab_bay.distance_to(cavity) > 1e-6 for cavity in fitted_cavities):
         raise ValueError("The unified utensil grab bay must intersect every utensil handle pocket.")
 
-    cutter = cavities[0]
-    for cavity in cavities[1:]:
-        cutter = cutter.union(cavity)
-    cutter = cutter.union(grab_bay)
-
-    fill = _build_block(
-        x_min=inner_x_min,
-        x_max=inner_x_max,
-        y_min=inner_y_min,
-        y_max=inner_y_max,
-        z_min=floor_top_z - BOOLEAN_OVERLAP_MM,
-        z_max=deck_top_z,
+    fill = box_between(
+        (inner_x_min, inner_x_max),
+        (inner_y_min, inner_y_max),
+        (floor_top_z - BOOLEAN_OVERLAP_MM, deck_top_z),
     )
-    return box.union(fill).cut(cutter).clean()
+    return box + fill - (grab_bay + cavities)
 
 
 def _steak_knife_section_profile(
@@ -903,7 +889,9 @@ def _build_knife_module(
     blade_transition_length_mm: float = 0.0,
     blade_transition_extra_width_mm: float = 0.0,
 ):
-    from cqgridfinity import GR_BASE_HEIGHT, GR_FLOOR
+    from build123d import Axis
+
+    from print_models.gridfinity import BIN_FLOOR_Z, box_between
 
     box = _render_empty_module(
         unit_width=unit_width,
@@ -911,13 +899,13 @@ def _build_knife_module(
         unit_height=unit_height,
         wall_thickness_mm=wall_thickness_mm,
     )
-    bounds = box.val().BoundingBox()
-    floor_top_z = GR_BASE_HEIGHT + GR_FLOOR
+    bounds = box.bounding_box()
+    floor_top_z = BIN_FLOOR_Z
     deck_top_z = unit_height * GRIDFINITY_HEIGHT_UNIT_MM
-    inner_x_min = bounds.xmin + wall_thickness_mm
-    inner_x_max = bounds.xmax - wall_thickness_mm
-    inner_y_min = bounds.ymin + wall_thickness_mm
-    inner_y_max = bounds.ymax - wall_thickness_mm
+    inner_x_min = bounds.min.X + wall_thickness_mm
+    inner_x_max = bounds.max.X - wall_thickness_mm
+    inner_y_min = bounds.min.Y + wall_thickness_mm
+    inner_y_max = bounds.max.Y - wall_thickness_mm
 
     if section_profile is None:
         maximum_thickness_mm = max(
@@ -963,7 +951,8 @@ def _build_knife_module(
         blade_depth = section_profile[-1][2] + vertical_clearance_mm
     blade_pivot_z = deck_top_z - blade_depth
 
-    cutter = None
+    lift_axis = Axis((0.0, blade_tip_y, blade_pivot_z), (1.0, 0.0, 0.0))
+    slots = []
     for slot_index in range(knife_count):
         center_x = first_center_x + slot_index * slot_pitch
         if section_profile is None:
@@ -1011,7 +1000,7 @@ def _build_knife_module(
                 lateral_clearance_mm=knife_slot_clearance_mm,
                 vertical_clearance_mm=vertical_clearance_mm,
             )
-            slot = handle.union(blade).union(blade_transition)
+            slot = handle + [blade, blade_transition]
         else:
             slot = _build_profiled_knife_slot(
                 center_x=center_x,
@@ -1022,30 +1011,23 @@ def _build_knife_module(
                 lateral_clearance_mm=knife_slot_clearance_mm,
                 vertical_clearance_mm=vertical_clearance_mm,
             )
-        slot = slot.rotate(
-            (0.0, blade_tip_y, blade_pivot_z),
-            (1.0, blade_tip_y, blade_pivot_z),
-            -knife_handle_lift_angle_degrees,
-        )
-        slot_bounds = slot.val().BoundingBox()
+        slot = slot.rotate(lift_axis, -knife_handle_lift_angle_degrees)
+        slot_bounds = slot.bounding_box()
         if (
-            slot_bounds.ymin < inner_y_min + MINIMUM_DECK_RING_MM
-            or slot_bounds.ymax > inner_y_max - MINIMUM_DECK_RING_MM
+            slot_bounds.min.Y < inner_y_min + MINIMUM_DECK_RING_MM
+            or slot_bounds.max.Y > inner_y_max - MINIMUM_DECK_RING_MM
         ):
             raise ValueError(
                 "The angled knife slots do not leave a safe deck ring at the selected angle."
             )
-        cutter = slot if cutter is None else cutter.union(slot)
+        slots.append(slot)
 
-    fill = _build_block(
-        x_min=inner_x_min,
-        x_max=inner_x_max,
-        y_min=inner_y_min,
-        y_max=inner_y_max,
-        z_min=floor_top_z - BOOLEAN_OVERLAP_MM,
-        z_max=deck_top_z,
+    fill = box_between(
+        (inner_x_min, inner_x_max),
+        (inner_y_min, inner_y_max),
+        (floor_top_z - BOOLEAN_OVERLAP_MM, deck_top_z),
     )
-    return box.union(fill).cut(cutter).clean()
+    return box + fill - slots
 
 
 def _validate_knife_section_profile(
@@ -1073,9 +1055,7 @@ def _build_profiled_knife_slot(
     section_profile: Sequence[tuple[float, float, float]],
     lateral_clearance_mm: float,
     vertical_clearance_mm: float,
-):
-    import cadquery as cq
-
+) -> Part:
     extended_profile = list(section_profile)
     if lateral_clearance_mm > 0.0:
         extended_profile.insert(
@@ -1090,22 +1070,28 @@ def _build_profiled_knife_slot(
             )
         )
 
-    wires = []
     top_z = deck_top_z + BOOLEAN_OVERLAP_MM
+    sections = []
     for distance_mm, thickness_mm, edge_depth_mm in extended_profile:
+        half_width = thickness_mm / 2.0 + lateral_clearance_mm
+        x_min, x_max = center_x - half_width, center_x + half_width
+        y = start_y + distance_mm
         bottom_z = deck_top_z - edge_depth_mm - vertical_clearance_mm
-        center_z = (bottom_z + top_z) / 2.0
-        plane = cq.Plane(
-            origin=(center_x, start_y + distance_mm, center_z),
-            xDir=(1.0, 0.0, 0.0),
-            normal=(0.0, 1.0, 0.0),
+        sections.append(
+            ((x_min, y, bottom_z), (x_max, y, bottom_z), (x_max, y, top_z), (x_min, y, top_z))
         )
-        wires.append(
-            cq.Workplane(plane)
-            .rect(thickness_mm + 2.0 * lateral_clearance_mm, top_z - bottom_z)
-            .val()
-        )
-    return cq.Workplane(obj=cq.Solid.makeLoft(wires, ruled=True))
+    return _loft_polygons(sections, ruled=True)
+
+
+def _loft_polygons(
+    sections: Sequence[Sequence[tuple[float, float, float]]], *, ruled: bool = False
+) -> Part:
+    """Loft through closed outlines that all have the same number of points."""
+    from build123d import Part, Solid, Wire
+
+    return Part() + Solid.loft(
+        [Wire.make_polygon(section, close=True) for section in sections], ruled=ruled
+    )
 
 
 def _render_empty_module(
@@ -1115,32 +1101,25 @@ def _render_empty_module(
     unit_height: int,
     wall_thickness_mm: float,
     stacking_lip_enabled: bool = STACKING_LIP_ENABLED,
-):
-    box = FractionalDividerGridfinityBox(
-        unit_width=unit_width,
-        unit_depth=unit_depth,
-        unit_height=unit_height,
-        horizontal_specs=(),
-        vertical_specs=(),
-        wall_thickness_mm=wall_thickness_mm,
-        divider_thickness_mm=1.2,
-        scoops=False,
-        lip_enabled=stacking_lip_enabled,
-    ).render()
+) -> Part:
+    from print_models.gridfinity import block, gridfinity_bin
+
+    box = gridfinity_bin(
+        unit_width,
+        unit_depth,
+        unit_height,
+        wall=wall_thickness_mm,
+        lip=stacking_lip_enabled,
+    )
     if stacking_lip_enabled:
         return box
 
-    bounds = box.val().BoundingBox()
-    deck_top_z = unit_height * GRIDFINITY_HEIGHT_UNIT_MM
-    wall_crop = _build_block(
-        x_min=bounds.xmin - BOOLEAN_OVERLAP_MM,
-        x_max=bounds.xmax + BOOLEAN_OVERLAP_MM,
-        y_min=bounds.ymin - BOOLEAN_OVERLAP_MM,
-        y_max=bounds.ymax + BOOLEAN_OVERLAP_MM,
-        z_min=bounds.zmin - BOOLEAN_OVERLAP_MM,
-        z_max=deck_top_z,
+    size = box.bounding_box().size
+    return box & block(
+        (size.X + 2.0 * BOOLEAN_OVERLAP_MM, size.Y + 2.0 * BOOLEAN_OVERLAP_MM),
+        -BOOLEAN_OVERLAP_MM,
+        unit_height * GRIDFINITY_HEIGHT_UNIT_MM + BOOLEAN_OVERLAP_MM,
     )
-    return box.intersect(wall_crop).clean()
 
 
 def _utensil_outline_points(
@@ -1213,8 +1192,8 @@ def _build_utensil_profile_cutter(
     width_profile: tuple[tuple[float, float], ...],
     clearance_mm: float,
     handle_extension_mm: float,
-):
-    import cadquery as cq
+) -> Part:
+    from build123d import Polygon, Pos, extrude
 
     outline_points = _utensil_outline_points(
         width_mm=width_mm,
@@ -1223,13 +1202,10 @@ def _build_utensil_profile_cutter(
         clearance_mm=clearance_mm,
         handle_extension_mm=handle_extension_mm,
     )
-    profile = (
-        cq.Workplane("XY", origin=(center_x, center_y, bottom_z))
-        .polyline(outline_points)
-        .close()
-        .extrude(top_z - bottom_z)
+    return extrude(
+        Pos(center_x, center_y, bottom_z) * Polygon(*outline_points, align=None),
+        amount=top_z - bottom_z,
     )
-    return profile.clean()
 
 
 def _build_utensil_cutter(
@@ -1247,7 +1223,7 @@ def _build_utensil_cutter(
     lead_in_depth_mm: float = 8.0,
     handle_lift_mm: float = 4.0,
 ):
-    import cadquery as cq
+    from build123d import Plane, Polygon, Pos, extrude
 
     profile = _build_utensil_profile_cutter(
         center_x=center_x,
@@ -1276,42 +1252,29 @@ def _build_utensil_cutter(
         clearance_mm=fit_clearance_mm + lead_in_mm,
         handle_extension_mm=handle_extension_mm,
     )
-    profile_lead_in = (
-        cq.Workplane("XY", origin=(center_x, center_y, lead_start_z))
-        .polyline(lower_outline)
-        .close()
-        .workplane(offset=top_z - lead_start_z)
-        .polyline(upper_outline)
-        .close()
-        .loft(combine=True)
+    profile_lead_in = _loft_polygons(
+        [
+            [(center_x + x, center_y + y, z) for x, y in outline]
+            for outline, z in ((lower_outline, lead_start_z), (upper_outline, top_z))
+        ]
     )
-    cutter = profile.union(profile_lead_in)
 
     handle_lift_end_y = object_start_y + 0.65 * length_mm
     wedge_half_width = width_mm / 2.0 + fit_clearance_mm + lead_in_mm + BOOLEAN_OVERLAP_MM
-    lift_wedge = (
-        cq.Workplane("YZ", origin=(center_x, center_y, 0.0))
-        .polyline(
-            (
-                (
-                    object_start_y - handle_extension_mm - fit_clearance_mm - lead_in_mm,
-                    bottom_z - BOOLEAN_OVERLAP_MM,
-                ),
-                (
-                    object_start_y - handle_extension_mm - fit_clearance_mm - lead_in_mm,
-                    bottom_z + handle_lift_mm,
-                ),
-                (
-                    object_start_y,
-                    bottom_z + handle_lift_mm,
-                ),
-                (handle_lift_end_y, bottom_z - BOOLEAN_OVERLAP_MM),
-            )
-        )
-        .close()
-        .extrude(wedge_half_width, both=True)
+    wedge_start_y = object_start_y - handle_extension_mm - fit_clearance_mm - lead_in_mm
+    lift_wedge = extrude(
+        Plane.YZ
+        * Polygon(
+            (wedge_start_y, bottom_z - BOOLEAN_OVERLAP_MM),
+            (wedge_start_y, bottom_z + handle_lift_mm),
+            (object_start_y, bottom_z + handle_lift_mm),
+            (handle_lift_end_y, bottom_z - BOOLEAN_OVERLAP_MM),
+            align=None,
+        ),
+        amount=wedge_half_width,
+        both=True,
     )
-    return cutter.cut(lift_wedge).clean()
+    return profile + profile_lead_in - Pos(center_x, center_y, 0.0) * lift_wedge
 
 
 def _build_unified_grab_bay_cutter(
@@ -1324,8 +1287,8 @@ def _build_unified_grab_bay_cutter(
     lead_in_mm: float,
     lead_in_depth_mm: float,
     handle_lift_mm: float,
-):
-    import cadquery as cq
+) -> Part:
+    from build123d import Circle, Pos, Rectangle, extrude, loft
 
     lower_radius = length_mm / 2.0
     upper_radius = lower_radius + lead_in_mm
@@ -1336,54 +1299,32 @@ def _build_unified_grab_bay_cutter(
 
     bay_bottom_z = bottom_z + handle_lift_mm
     bay_height = top_z - bay_bottom_z
-    lower_left_center_x = -lower_straight_width / 2.0
-    lower_right_center_x = lower_straight_width / 2.0
-    grab_bay = (
-        cq.Workplane("XY", origin=(0.0, center_y, bay_bottom_z))
-        .rect(lower_straight_width, length_mm)
-        .extrude(bay_height)
-        .union(
-            cq.Workplane("XY", origin=(lower_left_center_x, center_y, bay_bottom_z))
-            .circle(lower_radius)
-            .extrude(bay_height)
-        )
-        .union(
-            cq.Workplane("XY", origin=(lower_right_center_x, center_y, bay_bottom_z))
-            .circle(lower_radius)
-            .extrude(bay_height)
-        )
-    )
-
     lead_start_z = top_z - BOOLEAN_OVERLAP_MM - lead_in_depth_mm
-    lead_height = top_z - lead_start_z
-    upper_left_center_x = -upper_straight_width / 2.0
-    upper_right_center_x = upper_straight_width / 2.0
-    rectangle_lead_in = (
-        cq.Workplane("XY", origin=(0.0, center_y, lead_start_z))
-        .rect(lower_straight_width, length_mm)
-        .workplane(offset=lead_height)
-        .rect(upper_straight_width, length_mm + 2.0 * lead_in_mm)
-        .loft(combine=True)
+    bay = extrude(
+        Pos(0.0, center_y, bay_bottom_z) * Rectangle(lower_straight_width, length_mm),
+        amount=bay_height,
     )
-    left_end_lead_in = (
-        cq.Workplane("XY", origin=(lower_left_center_x, center_y, lead_start_z))
-        .circle(lower_radius)
-        .workplane(offset=lead_height)
-        .center(upper_left_center_x - lower_left_center_x, 0.0)
-        .circle(upper_radius)
-        .loft(combine=True)
+    lead_in = loft(
+        (
+            Pos(0.0, center_y, lead_start_z) * Rectangle(lower_straight_width, length_mm),
+            Pos(0.0, center_y, top_z)
+            * Rectangle(upper_straight_width, length_mm + 2.0 * lead_in_mm),
+        )
     )
-    right_end_lead_in = (
-        cq.Workplane("XY", origin=(lower_right_center_x, center_y, lead_start_z))
-        .circle(lower_radius)
-        .workplane(offset=lead_height)
-        .center(upper_right_center_x - lower_right_center_x, 0.0)
-        .circle(upper_radius)
-        .loft(combine=True)
-    )
-    return (
-        grab_bay.union(rectangle_lead_in).union(left_end_lead_in).union(right_end_lead_in).clean()
-    )
+    ends = []
+    for side in (-1.0, 1.0):
+        lower_x = side * lower_straight_width / 2.0
+        upper_x = side * upper_straight_width / 2.0
+        ends += [
+            extrude(Pos(lower_x, center_y, bay_bottom_z) * Circle(lower_radius), amount=bay_height),
+            loft(
+                (
+                    Pos(lower_x, center_y, lead_start_z) * Circle(lower_radius),
+                    Pos(upper_x, center_y, top_z) * Circle(upper_radius),
+                )
+            ),
+        ]
+    return bay + [lead_in, *ends]
 
 
 def _build_rounded_section_along_y(
@@ -1396,36 +1337,25 @@ def _build_rounded_section_along_y(
     top_z: float,
     round_start: bool,
     round_end: bool,
-):
-    import cadquery as cq
+) -> Part:
+    from build123d import Circle, Pos, extrude
+
+    from print_models.gridfinity import box_between
 
     radius = width_mm / 2.0
     body_start_y = start_y + radius if round_start else start_y
     body_end_y = end_y - radius if round_end else end_y
-    height = top_z - bottom_z
-    section = (
-        cq.Workplane(
-            "XY",
-            origin=(center_x, (body_start_y + body_end_y) / 2.0, bottom_z),
-        )
-        .rect(width_mm, body_end_y - body_start_y)
-        .extrude(height)
+    section = box_between(
+        (center_x - radius, center_x + radius), (body_start_y, body_end_y), (bottom_z, top_z)
     )
-    if round_start:
-        start_cap = (
-            cq.Workplane("XY", origin=(center_x, start_y + radius, bottom_z))
-            .circle(radius)
-            .extrude(height)
-        )
-        section = section.union(start_cap)
-    if round_end:
-        end_cap = (
-            cq.Workplane("XY", origin=(center_x, end_y - radius, bottom_z))
-            .circle(radius)
-            .extrude(height)
-        )
-        section = section.union(end_cap)
-    return section.clean()
+    cap_centers = [
+        *([body_start_y] if round_start else []),
+        *([body_end_y] if round_end else []),
+    ]
+    return section + [
+        extrude(Pos(center_x, y, bottom_z) * Circle(radius), amount=top_z - bottom_z)
+        for y in cap_centers
+    ]
 
 
 def _packed_centers(widths: Sequence[float], *, gap_mm: float) -> tuple[float, ...]:
@@ -1440,51 +1370,24 @@ def _packed_centers(widths: Sequence[float], *, gap_mm: float) -> tuple[float, .
 
 def _split_module(
     module_name: str,
-    module,
+    module: Part,
     *,
     unit_width: int,
     unit_depth: int,
-    unit_height: int,
     split_depth_u: float,
-    wall_thickness_mm: float,
-) -> dict[str, object]:
-    split_parts = split_filled_gridfinity_cradle(
+) -> dict[str, Part]:
+    split_parts = _split_rendered_part(
         module,
-        unit_width=unit_width,
-        unit_depth=unit_depth,
-        unit_height=unit_height,
+        reference_bounding_box=module.bounding_box(),
         split_width_positions_u=(),
         split_depth_positions_u=(split_depth_u,),
-        wall_thickness_mm=wall_thickness_mm,
+        unit_width=unit_width,
+        unit_depth=unit_depth,
     )
     return {
         f"{module_name}_front": split_parts["depth_1_of_2"],
         f"{module_name}_back": split_parts["depth_2_of_2"],
     }
-
-
-def _build_block(
-    *,
-    x_min: float,
-    x_max: float,
-    y_min: float,
-    y_max: float,
-    z_min: float,
-    z_max: float,
-):
-    import cadquery as cq
-
-    return (
-        cq.Workplane("XY")
-        .box(x_max - x_min, y_max - y_min, z_max - z_min)
-        .translate(
-            (
-                (x_min + x_max) / 2.0,
-                (y_min + y_max) / 2.0,
-                (z_min + z_max) / 2.0,
-            )
-        )
-    )
 
 
 def _validate_cavity_floor(
