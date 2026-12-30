@@ -86,7 +86,7 @@ class TrapezoidalPanelTests(unittest.TestCase):
             with self.subTest(overrides=overrides), self.assertRaises(ValueError):
                 trapezoidal_panel(cq, **(defaults | overrides))
 
-    def test_dutch_blitz_wrapper_preserves_legacy_scalar_geometry(self) -> None:
+    def test_dutch_blitz_lid_blank_tapers_across_the_front_opening(self) -> None:
         import cadquery as cq
 
         panel = _lid_dovetail_blank(cq, 95.362904, 61.820216, 3.076608)
@@ -95,7 +95,7 @@ class TrapezoidalPanelTests(unittest.TestCase):
         self.assertAlmostEqual(bounding_box.xlen, 95.362904)
         self.assertAlmostEqual(bounding_box.ylen, 61.820216)
         self.assertAlmostEqual(bounding_box.zlen, 3.076608)
-        self.assertAlmostEqual(panel.val().Volume(), 17505.69440026066, places=6)
+        self.assertAlmostEqual(panel.val().Volume(), 17727.993396242426, places=6)
 
 
 if __name__ == "__main__":
