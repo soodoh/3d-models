@@ -184,12 +184,14 @@ def measure_case(case: Case, stl_dir: Path | None) -> tuple[dict[str, Any], floa
     seconds = time.perf_counter() - started
 
     parts = normalize_exportables(name, result)
+    # Measure before exporting: a bounding box grows slightly once its shape has been meshed.
+    measurements = {part_name: measure(part) for part_name, part in parts.items()}
     if stl_dir is not None:
         target = stl_dir / name / variant
         target.mkdir(parents=True, exist_ok=True)
         for part_name, part in parts.items():
             part.export(str(target / f"{part_name}.stl"))
-    return {part_name: measure(part) for part_name, part in parts.items()}, seconds
+    return measurements, seconds
 
 
 def measure(part: Any) -> dict[str, Any]:
