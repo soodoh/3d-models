@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from math import cos, pi, sin
 
-from print_models.models.gridfinity_box import (
+from print_models.models._cadquery_gridfinity_box import (
     FractionalDividerGridfinityBox,
     split_filled_gridfinity_cradle,
 )

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from print_models.models.gridfinity_box import FractionalDividerGridfinityBox
+from print_models.models._cadquery_gridfinity_box import FractionalDividerGridfinityBox
 
 NAME = "gridfinity_sloped_tray"
 DESCRIPTION = (
