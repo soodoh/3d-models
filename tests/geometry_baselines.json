@@ -1,0 +1,2778 @@
+{
+  "charybdis_nano_case/default": {
+    "charybdis_nano_case_left_bottom_plate": {
+      "area": 19476.613578,
+      "center": [
+        50.649617,
+        16.19509,
+        -15.244017
+      ],
+      "maximum": [
+        115.445783,
+        64.36253,
+        -13.999316
+      ],
+      "minimum": [
+        -11.089194,
+        -51.152428,
+        -16.513179
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 22475.530944
+    },
+    "charybdis_nano_case_left_case": {
+      "area": 43144.208574,
+      "center": [
+        56.792176,
+        9.257256,
+        3.492724
+      ],
+      "maximum": [
+        115.445783,
+        64.36253,
+        36.676134
+      ],
+      "minimum": [
+        -11.089194,
+        -51.152428,
+        -14.004673
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 60200.046036
+    },
+    "charybdis_nano_case_left_controller_holder": {
+      "area": 4600.579338,
+      "center": [
+        75.224256,
+        50.228097,
+        -10.515266
+      ],
+      "maximum": [
+        91.25,
+        65.450373,
+        -2.25
+      ],
+      "minimum": [
+        57.75,
+        23.85,
+        -14.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 3331.472189
+    },
+    "charybdis_nano_case_right_bottom_plate": {
+      "area": 24174.796476,
+      "center": [
+        -48.04197,
+        6.023454,
+        -15.245257
+      ],
+      "maximum": [
+        11.089194,
+        64.36253,
+        -13.999316
+      ],
+      "minimum": [
+        -115.445783,
+        -58.095788,
+        -16.513179
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 28346.728454
+    },
+    "charybdis_nano_case_right_case": {
+      "area": 49083.083796,
+      "center": [
+        -52.356629,
+        0.312998,
+        4.465691
+      ],
+      "maximum": [
+        11.089194,
+        64.36253,
+        37.683919
+      ],
+      "minimum": [
+        -115.445783,
+        -58.095788,
+        -14.001621
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 70788.160336
+    },
+    "charybdis_nano_case_right_controller_holder": {
+      "area": 4600.579338,
+      "center": [
+        -75.224256,
+        50.228097,
+        -10.515266
+      ],
+      "maximum": [
+        -57.75,
+        65.450373,
+        -2.25
+      ],
+      "minimum": [
+        -91.25,
+        23.85,
+        -14.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 3331.472189
+    }
+  },
+  "charybdis_nano_case/thick_plate": {
+    "charybdis_nano_case_left_bottom_plate": {
+      "area": 19754.45609,
+      "center": [
+        50.640202,
+        16.176242,
+        -15.493022
+      ],
+      "maximum": [
+        115.445783,
+        64.36253,
+        -13.999316
+      ],
+      "minimum": [
+        -11.089194,
+        -51.152428,
+        -17.013179
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 27013.865447
+    },
+    "charybdis_nano_case_left_case": {
+      "area": 43144.208574,
+      "center": [
+        56.792176,
+        9.257256,
+        3.492724
+      ],
+      "maximum": [
+        115.445783,
+        64.36253,
+        36.676134
+      ],
+      "minimum": [
+        -11.089194,
+        -51.152428,
+        -14.004673
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 60200.046036
+    },
+    "charybdis_nano_case_left_controller_holder": {
+      "area": 4600.579338,
+      "center": [
+        75.224256,
+        50.228097,
+        -10.515266
+      ],
+      "maximum": [
+        91.25,
+        65.450373,
+        -2.25
+      ],
+      "minimum": [
+        57.75,
+        23.85,
+        -14.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 3331.472189
+    },
+    "charybdis_nano_case_right_bottom_plate": {
+      "area": 24452.883966,
+      "center": [
+        -48.040034,
+        6.01951,
+        -15.494466
+      ],
+      "maximum": [
+        11.089194,
+        64.36253,
+        -13.999316
+      ],
+      "minimum": [
+        -115.445783,
+        -58.095788,
+        -17.013179
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 34059.30246
+    },
+    "charybdis_nano_case_right_case": {
+      "area": 49083.083796,
+      "center": [
+        -52.356629,
+        0.312998,
+        4.465691
+      ],
+      "maximum": [
+        11.089194,
+        64.36253,
+        37.683919
+      ],
+      "minimum": [
+        -115.445783,
+        -58.095788,
+        -14.001621
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 70788.160336
+    },
+    "charybdis_nano_case_right_controller_holder": {
+      "area": 4600.579338,
+      "center": [
+        -75.224256,
+        50.228097,
+        -10.515266
+      ],
+      "maximum": [
+        -57.75,
+        65.450373,
+        -2.25
+      ],
+      "minimum": [
+        -91.25,
+        23.85,
+        -14.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 3331.472189
+    }
+  },
+  "charybdis_trackball_mount/default": {
+    "charybdis_trackball_mount_bearing_ring": {
+      "area": 4229.222433,
+      "center": [
+        -0.003235,
+        0.112113,
+        -16.314737
+      ],
+      "maximum": [
+        22.336885,
+        22.336941,
+        -5.726169
+      ],
+      "minimum": [
+        -22.336885,
+        -22.331184,
+        -22.810195
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 5973.903505
+    },
+    "charybdis_trackball_mount_lens_adapter": {
+      "area": 1728.757953,
+      "center": [
+        0.482927,
+        -0.785929,
+        2.156467
+      ],
+      "maximum": [
+        14.835237,
+        14.582774,
+        4.104643
+      ],
+      "minimum": [
+        -14.764493,
+        -14.873854,
+        -0.004643
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 1978.41341
+    },
+    "charybdis_trackball_mount_sensor_cover": {
+      "area": 3358.973103,
+      "center": [
+        -0.789536,
+        -0.0,
+        -27.87039
+      ],
+      "maximum": [
+        21.382539,
+        22.208723,
+        -24.391276
+      ],
+      "minimum": [
+        -22.207785,
+        -22.208723,
+        -28.908724
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 1898.330778
+    },
+    "charybdis_trackball_mount_top_housing": {
+      "area": 3474.270677,
+      "center": [
+        0.803184,
+        0.14938,
+        -6.372977
+      ],
+      "maximum": [
+        22.807087,
+        22.8,
+        -0.99209
+      ],
+      "minimum": [
+        -22.807087,
+        -22.8,
+        -19.001889
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 3073.538193
+    }
+  },
+  "charybdis_trackball_mount/wide_gap": {
+    "charybdis_trackball_mount_bearing_ring": {
+      "area": 4290.648398,
+      "center": [
+        -0.002872,
+        0.109284,
+        -16.48726
+      ],
+      "maximum": [
+        22.336885,
+        22.336941,
+        -5.726169
+      ],
+      "minimum": [
+        -22.336885,
+        -22.331184,
+        -23.010195
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 6136.547276
+    },
+    "charybdis_trackball_mount_lens_adapter": {
+      "area": 1728.757953,
+      "center": [
+        0.482927,
+        -0.785929,
+        2.156467
+      ],
+      "maximum": [
+        14.835237,
+        14.582774,
+        4.104643
+      ],
+      "minimum": [
+        -14.764493,
+        -14.873854,
+        -0.004643
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 1978.41341
+    },
+    "charybdis_trackball_mount_sensor_cover": {
+      "area": 3358.973103,
+      "center": [
+        -0.789536,
+        -0.0,
+        -28.07039
+      ],
+      "maximum": [
+        21.382539,
+        22.208723,
+        -24.591276
+      ],
+      "minimum": [
+        -22.207785,
+        -22.208723,
+        -29.108724
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 1898.330778
+    },
+    "charybdis_trackball_mount_top_housing": {
+      "area": 3474.270677,
+      "center": [
+        0.803184,
+        0.14938,
+        -6.372977
+      ],
+      "maximum": [
+        22.807087,
+        22.8,
+        -0.99209
+      ],
+      "minimum": [
+        -22.807087,
+        -22.8,
+        -19.001889
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 3073.538193
+    }
+  },
+  "dutch_blitz_storage_box/default": {
+    "dutch_blitz_storage_box_container": {
+      "area": 76284.024629,
+      "center": [
+        -0.0,
+        0.197843,
+        38.992601
+      ],
+      "maximum": [
+        31.6367,
+        33.200301,
+        91.076909
+      ],
+      "minimum": [
+        -31.6367,
+        -33.200301,
+        -0.000301
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 117570.264847
+    },
+    "dutch_blitz_storage_box_lid": {
+      "area": 8397.25858,
+      "center": [
+        0.061798,
+        0.569293,
+        1.473168
+      ],
+      "maximum": [
+        29.5,
+        31.110108,
+        3.077385
+      ],
+      "minimum": [
+        -29.5,
+        -31.110108,
+        -0.000311
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 10248.415578
+    }
+  },
+  "dutch_blitz_storage_box/three_decks_plain": {
+    "dutch_blitz_storage_box_container": {
+      "area": 60775.963013,
+      "center": [
+        -0.0,
+        0.176866,
+        39.823191
+      ],
+      "maximum": [
+        24.5367,
+        33.200301,
+        91.076909
+      ],
+      "minimum": [
+        -24.5367,
+        -33.200301,
+        -0.000301
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 98683.537559
+    },
+    "dutch_blitz_storage_box_lid": {
+      "area": 6083.147357,
+      "center": [
+        0.0,
+        0.792441,
+        1.497627
+      ],
+      "maximum": [
+        22.4,
+        31.110108,
+        3.077385
+      ],
+      "minimum": [
+        -22.4,
+        -31.110108,
+        -0.000311
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 7854.094383
+    }
+  },
+  "five_crowns_storage_box/default": {
+    "five_crowns_storage_box_container": {
+      "area": 42647.827594,
+      "center": [
+        -0.826823,
+        -0.356632,
+        16.633176
+      ],
+      "maximum": [
+        49.078971,
+        31.644773,
+        46.001405
+      ],
+      "minimum": [
+        -49.286085,
+        -32.358037,
+        -2.000467
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 53283.145198
+    },
+    "five_crowns_storage_box_lid": {
+      "area": 14148.36589,
+      "center": [
+        -1.628673,
+        -0.405926,
+        44.380218
+      ],
+      "maximum": [
+        46.077566,
+        30.553476,
+        47.53023
+      ],
+      "minimum": [
+        -49.285338,
+        -31.26674,
+        41.999693
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 26825.597656
+    }
+  },
+  "five_crowns_storage_box/plain_lid": {
+    "five_crowns_storage_box_lid": {
+      "area": 13415.14208,
+      "center": [
+        -1.649161,
+        -0.356632,
+        44.166968
+      ],
+      "maximum": [
+        46.077566,
+        30.553476,
+        47.53023
+      ],
+      "minimum": [
+        -49.285338,
+        -31.26674,
+        41.999693
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 24743.91102
+    }
+  },
+  "gridfinity_box/auto_split": {
+    "gridfinity_box_7x2x3u_split_width_4u_width_1_of_2": {
+      "area": 47779.13247,
+      "center": [
+        -64.561173,
+        -0.0,
+        5.094573
+      ],
+      "maximum": [
+        20.999835,
+        41.785439,
+        24.816306
+      ],
+      "minimum": [
+        -146.785549,
+        -41.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 96312.585755
+    },
+    "gridfinity_box_7x2x3u_split_width_4u_width_2_of_2": {
+      "area": 36637.383411,
+      "center": [
+        85.531103,
+        0.0,
+        5.171611
+      ],
+      "maximum": [
+        146.785549,
+        41.785439,
+        24.816306
+      ],
+      "minimum": [
+        20.963229,
+        -41.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 72699.326274
+    }
+  },
+  "gridfinity_box/default": {
+    "gridfinity_box_5x5x8u": {
+      "area": 189052.196941,
+      "center": [
+        0.0,
+        -0.0,
+        8.59817
+      ],
+      "maximum": [
+        104.785439,
+        104.785549,
+        59.816306
+      ],
+      "minimum": [
+        -104.785549,
+        -104.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 319061.428895
+    }
+  },
+  "gridfinity_box/dividers": {
+    "gridfinity_box_3x2x4u_horizontal_dividers_1u_vertical_dividers_1_2u": {
+      "area": 56230.426296,
+      "center": [
+        0.061859,
+        0.046708,
+        7.465757
+      ],
+      "maximum": [
+        62.785549,
+        41.785549,
+        31.816306
+      ],
+      "minimum": [
+        -62.785549,
+        -41.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 84736.798196
+    }
+  },
+  "gridfinity_box/explicit_split": {
+    "gridfinity_box_2x4x3u_split_depth_2u_depth_1_of_2": {
+      "area": 25463.991366,
+      "center": [
+        -0.0,
+        -43.505878,
+        5.321284
+      ],
+      "maximum": [
+        41.785549,
+        0.035549,
+        24.816306
+      ],
+      "minimum": [
+        -41.785549,
+        -83.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 49062.881728
+    },
+    "gridfinity_box_2x4x3u_split_depth_2u_depth_2_of_2": {
+      "area": 25463.991366,
+      "center": [
+        -0.0,
+        43.505878,
+        5.321284
+      ],
+      "maximum": [
+        41.785549,
+        83.785439,
+        24.816306
+      ],
+      "minimum": [
+        -41.785549,
+        -0.035549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 49062.881728
+    }
+  },
+  "gridfinity_box/lipless": {
+    "gridfinity_box_2x1x3u_no_stackable_lip": {
+      "area": 16799.960193,
+      "center": [
+        -0.0,
+        0.0,
+        5.731463
+      ],
+      "maximum": [
+        41.781869,
+        20.785549,
+        24.80113
+      ],
+      "minimum": [
+        -41.781869,
+        -20.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 25834.073827
+    }
+  },
+  "gridfinity_box/partial_dividers": {
+    "gridfinity_box_3x2x4u_vertical_dividers_1p5at0to1u": {
+      "area": 47001.122283,
+      "center": [
+        0.016834,
+        -0.264982,
+        6.676532
+      ],
+      "maximum": [
+        62.785549,
+        41.785549,
+        31.816306
+      ],
+      "minimum": [
+        -62.785549,
+        -41.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 78305.712593
+    }
+  },
+  "gridfinity_box/raised_floor": {
+    "gridfinity_box_2x2x6u_raised_floors_x0to1_y0to1_19mm": {
+      "area": 41864.347472,
+      "center": [
+        -7.242042,
+        -7.242042,
+        12.348201
+      ],
+      "maximum": [
+        41.785549,
+        41.785549,
+        45.816306
+      ],
+      "minimum": [
+        -41.785549,
+        -41.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 91145.289683
+    }
+  },
+  "gridfinity_box/scoops": {
+    "gridfinity_box_2x2x6u_scoops": {
+      "area": 41033.145263,
+      "center": [
+        0.0,
+        -4.451906,
+        10.821996
+      ],
+      "maximum": [
+        41.785549,
+        41.785549,
+        45.816306
+      ],
+      "minimum": [
+        -41.785549,
+        -41.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 65296.556163
+    }
+  },
+  "gridfinity_box/solid": {
+    "gridfinity_box_2x2x3u_solid": {
+      "area": 23134.109211,
+      "center": [
+        0.0,
+        -0.0,
+        11.02023
+      ],
+      "maximum": [
+        41.785549,
+        41.785549,
+        24.816306
+      ],
+      "minimum": [
+        -41.785549,
+        -41.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 142671.770452
+    }
+  },
+  "gridfinity_box/wrap": {
+    "gridfinity_box_2x5x9u_dovetail_wrap_box": {
+      "area": 97712.843716,
+      "center": [
+        11.282228,
+        -0.055569,
+        25.11222
+      ],
+      "maximum": [
+        41.785549,
+        104.785549,
+        63.002595
+      ],
+      "minimum": [
+        -41.785549,
+        -104.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 529056.995079
+    },
+    "gridfinity_box_2x5x9u_dovetail_wrap_lid": {
+      "area": 25951.47191,
+      "center": [
+        5.824353,
+        1.503333,
+        1.172701
+      ],
+      "maximum": [
+        42.565688,
+        106.2,
+        4.0
+      ],
+      "minimum": [
+        -42.565688,
+        -105.468042,
+        -1.6
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 27301.793498
+    }
+  },
+  "gridfinity_box/ziplock_split": {
+    "gridfinity_box_2x7x3u_split_depth_4u_dovetail_ziplock_box_depth_1_of_2": {
+      "area": 45315.596529,
+      "center": [
+        0.0,
+        -64.728942,
+        5.09405
+      ],
+      "maximum": [
+        41.785549,
+        20.999835,
+        21.00113
+      ],
+      "minimum": [
+        -41.785549,
+        -146.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 104110.416478
+    },
+    "gridfinity_box_2x7x3u_split_depth_4u_dovetail_ziplock_box_depth_2_of_2": {
+      "area": 34086.488175,
+      "center": [
+        0.0,
+        85.468373,
+        5.101623
+      ],
+      "maximum": [
+        41.785549,
+        146.785549,
+        21.002595
+      ],
+      "minimum": [
+        -41.785549,
+        20.963229,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 78350.408847
+    },
+    "gridfinity_box_2x7x3u_split_depth_4u_dovetail_ziplock_lid_depth_1_of_2": {
+      "area": 16662.919505,
+      "center": [
+        5.439098,
+        -70.202811,
+        1.163044
+      ],
+      "maximum": [
+        40.965688,
+        20.964286,
+        3.902357
+      ],
+      "minimum": [
+        -40.965688,
+        -147.468042,
+        -1.502357
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 16706.250449
+    },
+    "gridfinity_box_2x7x3u_split_depth_4u_dovetail_ziplock_lid_depth_2_of_2": {
+      "area": 13679.601949,
+      "center": [
+        5.715735,
+        89.175017,
+        1.172178
+      ],
+      "maximum": [
+        42.565688,
+        148.2,
+        4.0
+      ],
+      "minimum": [
+        -42.565688,
+        20.964286,
+        -1.6
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 13872.218848
+    }
+  },
+  "gridfinity_box/ziplock_text": {
+    "gridfinity_box_2x5x3u_dovetail_ziplock_lid_text_snack_box": {
+      "area": 57553.313573,
+      "center": [
+        0.0,
+        -0.230048,
+        5.173202
+      ],
+      "maximum": [
+        41.785549,
+        104.785549,
+        21.002595
+      ],
+      "minimum": [
+        -41.785549,
+        -104.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 131485.816031
+    },
+    "gridfinity_box_2x5x3u_dovetail_ziplock_lid_text_snack_lid": {
+      "area": 21336.695206,
+      "center": [
+        5.517843,
+        1.808219,
+        1.166507
+      ],
+      "maximum": [
+        42.565688,
+        106.2,
+        4.0
+      ],
+      "minimum": [
+        -42.565688,
+        -105.468042,
+        -1.6
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 21716.866812
+    }
+  },
+  "gridfinity_box/ziplock_width_axis": {
+    "gridfinity_box_4x2x4u_dovetail_ziplock_box": {
+      "area": 53723.133246,
+      "center": [
+        -0.21134,
+        -0.0,
+        6.529299
+      ],
+      "maximum": [
+        83.785549,
+        41.785549,
+        28.002595
+      ],
+      "minimum": [
+        -83.785549,
+        -41.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 114197.083044
+    },
+    "gridfinity_box_4x2x4u_dovetail_ziplock_lid": {
+      "area": 17249.471707,
+      "center": [
+        1.792433,
+        5.407532,
+        1.164752
+      ],
+      "maximum": [
+        85.2,
+        42.565688,
+        4.0
+      ],
+      "minimum": [
+        -84.468042,
+        -42.565688,
+        -1.6
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 17483.99868
+    }
+  },
+  "gridfinity_cup_holder/default": {
+    "gridfinity_cup_holder": {
+      "area": 27212.149961,
+      "center": [
+        -1e-06,
+        2e-06,
+        13.052472
+      ],
+      "maximum": [
+        41.785549,
+        41.785549,
+        31.816306
+      ],
+      "minimum": [
+        -41.785549,
+        -41.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 150804.982076
+    }
+  },
+  "gridfinity_cup_holder/tight": {
+    "gridfinity_cup_holder": {
+      "area": 27198.585934,
+      "center": [
+        -3e-06,
+        -0.0,
+        13.077897
+      ],
+      "maximum": [
+        41.785549,
+        41.785549,
+        31.816306
+      ],
+      "minimum": [
+        -41.785549,
+        -41.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 151413.888876
+    }
+  },
+  "gridfinity_double_jigger/default": {
+    "gridfinity_double_jigger": {
+      "area": 37653.076563,
+      "center": [
+        -0.696955,
+        -0.0,
+        13.931916
+      ],
+      "maximum": [
+        62.785549,
+        41.785549,
+        31.816306
+      ],
+      "minimum": [
+        -62.785549,
+        -41.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 268279.131573
+    }
+  },
+  "gridfinity_double_jigger/tight": {
+    "gridfinity_double_jigger": {
+      "area": 37674.144303,
+      "center": [
+        -0.7042,
+        0.0,
+        13.947694
+      ],
+      "maximum": [
+        62.785549,
+        41.785549,
+        31.816306
+      ],
+      "minimum": [
+        -62.785549,
+        -41.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 268781.229291
+    }
+  },
+  "gridfinity_exact_fit_baseplate/default": {
+    "gridfinity_exact_fit_baseplate_tile_r1_c1_5x3u": {
+      "area": 28106.773768,
+      "center": [
+        -25.616998,
+        3.533379,
+        2.023962
+      ],
+      "maximum": [
+        112.28092,
+        64.0,
+        4.78092
+      ],
+      "minimum": [
+        -112.25,
+        -64.03092,
+        -0.008794
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 30109.107902
+    },
+    "gridfinity_exact_fit_baseplate_tile_r1_c2_4x3u": {
+      "area": 23516.091182,
+      "center": [
+        23.885395,
+        3.294537,
+        2.047744
+      ],
+      "maximum": [
+        91.25,
+        64.0,
+        4.78092
+      ],
+      "minimum": [
+        -91.28092,
+        -64.03092,
+        -0.008794
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 25837.475248
+    },
+    "gridfinity_exact_fit_baseplate_tile_r2_c1_5x4u": {
+      "area": 36429.911413,
+      "center": [
+        -26.060498,
+        -3.594551,
+        2.017826
+      ],
+      "maximum": [
+        112.28092,
+        85.03092,
+        4.78092
+      ],
+      "minimum": [
+        -112.25,
+        -85.0,
+        -0.008794
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 39456.245659
+    },
+    "gridfinity_exact_fit_baseplate_tile_r2_c2_4x4u": {
+      "area": 30498.001297,
+      "center": [
+        24.272741,
+        -3.347964,
+        2.042369
+      ],
+      "maximum": [
+        91.25,
+        85.03092,
+        4.78092
+      ],
+      "minimum": [
+        -91.28092,
+        -85.0,
+        -0.008794
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 33893.735453
+    }
+  },
+  "gridfinity_exact_fit_baseplate/small_with_full_plate": {
+    "gridfinity_exact_fit_baseplate_full_plate": {
+      "area": 36472.60028,
+      "center": [
+        0.0,
+        0.0,
+        1.967744
+      ],
+      "maximum": [
+        150.0,
+        65.0,
+        4.78092
+      ],
+      "minimum": [
+        -150.0,
+        -65.0,
+        -0.008794
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 36334.37321
+    },
+    "gridfinity_exact_fit_baseplate_tile_r1_c1_4x3u": {
+      "area": 21269.870434,
+      "center": [
+        -6.237613,
+        0.0,
+        1.961933
+      ],
+      "maximum": [
+        85.53092,
+        65.0,
+        4.78092
+      ],
+      "minimum": [
+        -85.5,
+        -65.0,
+        -0.008794
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 20469.975248
+    },
+    "gridfinity_exact_fit_baseplate_tile_r1_c2_3x3u": {
+      "area": 16504.11143,
+      "center": [
+        6.062736,
+        0.0,
+        1.973623
+      ],
+      "maximum": [
+        64.5,
+        65.0,
+        4.78092
+      ],
+      "minimum": [
+        -64.53092,
+        -65.0,
+        -0.008794
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 15799.342594
+    }
+  },
+  "gridfinity_hawthorne_strainer/default": {
+    "gridfinity_hawthorne_strainer": {
+      "area": 70539.871746,
+      "center": [
+        2e-06,
+        -6.430578,
+        13.069486
+      ],
+      "maximum": [
+        62.785549,
+        83.785549,
+        31.816306
+      ],
+      "minimum": [
+        -62.785549,
+        -83.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 443173.181518
+    }
+  },
+  "gridfinity_hawthorne_strainer/tight": {
+    "gridfinity_hawthorne_strainer": {
+      "area": 70521.654445,
+      "center": [
+        2e-06,
+        -6.363268,
+        13.083247
+      ],
+      "maximum": [
+        62.785549,
+        83.785549,
+        31.816306
+      ],
+      "minimum": [
+        -62.785549,
+        -83.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 444132.725948
+    }
+  },
+  "gridfinity_irregular_box/default": {
+    "gridfinity_irregular_box_3x3_plus_1x4x6u_primary": {
+      "area": 93652.762322,
+      "center": [
+        -63.872284,
+        -0.0,
+        8.418166
+      ],
+      "maximum": [
+        63.035549,
+        62.785439,
+        45.816306
+      ],
+      "minimum": [
+        -146.785549,
+        -62.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 146718.032687
+    },
+    "gridfinity_irregular_box_3x3_plus_1x4x6u_second_1x2_open": {
+      "area": 24427.073877,
+      "center": [
+        107.106853,
+        0.0,
+        11.076018
+      ],
+      "maximum": [
+        146.781869,
+        20.785549,
+        45.816306
+      ],
+      "minimum": [
+        62.964451,
+        -20.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 30711.816403
+    }
+  },
+  "gridfinity_irregular_box/short": {
+    "gridfinity_irregular_box_3x3_plus_1x4x4u_primary": {
+      "area": 76224.992459,
+      "center": [
+        -64.146647,
+        0.0,
+        6.12514
+      ],
+      "maximum": [
+        63.035549,
+        62.785439,
+        31.816306
+      ],
+      "minimum": [
+        -146.785549,
+        -62.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 138018.147756
+    },
+    "gridfinity_irregular_box_3x3_plus_1x4x4u_second_1x2_open": {
+      "area": 18681.188946,
+      "center": [
+        106.573281,
+        0.0,
+        7.622888
+      ],
+      "maximum": [
+        146.781869,
+        20.785549,
+        31.816306
+      ],
+      "minimum": [
+        62.964451,
+        -20.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 27852.873937
+    }
+  },
+  "gridfinity_large_strainer/default": {
+    "gridfinity_large_strainer": {
+      "area": 71539.507163,
+      "center": [
+        1.377094,
+        -0.102804,
+        12.574343
+      ],
+      "maximum": [
+        83.785549,
+        62.785549,
+        31.816306
+      ],
+      "minimum": [
+        -83.785549,
+        -62.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 411186.724783
+    }
+  },
+  "gridfinity_large_strainer/tight": {
+    "gridfinity_large_strainer": {
+      "area": 71503.796927,
+      "center": [
+        1.385249,
+        -0.080702,
+        12.602555
+      ],
+      "maximum": [
+        83.785549,
+        62.785549,
+        31.816306
+      ],
+      "minimum": [
+        -83.785549,
+        -62.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 412923.411976
+    }
+  },
+  "gridfinity_oxo_angled_jigger/default": {
+    "gridfinity_oxo_angled_jigger": {
+      "area": 27375.247265,
+      "center": [
+        0.039313,
+        1.106469,
+        13.672253
+      ],
+      "maximum": [
+        41.785549,
+        41.785549,
+        31.816306
+      ],
+      "minimum": [
+        -41.785549,
+        -41.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 164604.82225
+    }
+  },
+  "gridfinity_oxo_angled_jigger/tight": {
+    "gridfinity_oxo_angled_jigger": {
+      "area": 27358.340039,
+      "center": [
+        0.038361,
+        1.082708,
+        13.688771
+      ],
+      "maximum": [
+        41.785549,
+        41.785549,
+        31.816306
+      ],
+      "minimum": [
+        -41.785549,
+        -41.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 165080.572919
+    }
+  },
+  "gridfinity_oxo_cocktail_strainer/default": {
+    "gridfinity_oxo_cocktail_strainer": {
+      "area": 91482.762905,
+      "center": [
+        -4.149541,
+        -1.216609,
+        13.141002
+      ],
+      "maximum": [
+        104.785549,
+        62.785549,
+        31.816306
+      ],
+      "minimum": [
+        -104.785549,
+        -62.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 556042.946656
+    }
+  },
+  "gridfinity_oxo_cocktail_strainer/tight": {
+    "gridfinity_oxo_cocktail_strainer": {
+      "area": 91492.041482,
+      "center": [
+        -4.129082,
+        -1.22096,
+        13.164729
+      ],
+      "maximum": [
+        104.785549,
+        62.785549,
+        31.816306
+      ],
+      "minimum": [
+        -104.785549,
+        -62.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 558302.403277
+    }
+  },
+  "gridfinity_shims/chamfered": {
+    "gridfinity_shims_84x1p5x5mm": {
+      "area": 1104.496854,
+      "center": [
+        -0.0,
+        -0.0,
+        2.5
+      ],
+      "maximum": [
+        42.0,
+        0.75,
+        5.0
+      ],
+      "minimum": [
+        -42.0,
+        -0.75,
+        -0.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 629.6
+    },
+    "gridfinity_shims_84x1x5mm": {
+      "area": 1015.496854,
+      "center": [
+        0.0,
+        0.0,
+        2.5
+      ],
+      "maximum": [
+        42.0,
+        0.5,
+        5.0
+      ],
+      "minimum": [
+        -42.0,
+        -0.5,
+        -0.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 419.6
+    },
+    "gridfinity_shims_84x2x5mm": {
+      "area": 1193.496854,
+      "center": [
+        -0.0,
+        0.0,
+        2.5
+      ],
+      "maximum": [
+        42.0,
+        1.0,
+        5.0
+      ],
+      "minimum": [
+        -42.0,
+        -1.0,
+        -0.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 839.6
+    }
+  },
+  "gridfinity_shims/default": {
+    "gridfinity_shims_84x1p5x5mm": {
+      "area": 1107.0,
+      "center": [
+        0.0,
+        0.0,
+        2.5
+      ],
+      "maximum": [
+        42.0,
+        0.75,
+        5.0
+      ],
+      "minimum": [
+        -42.0,
+        -0.75,
+        -0.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 630.0
+    },
+    "gridfinity_shims_84x1x5mm": {
+      "area": 1018.0,
+      "center": [
+        0.0,
+        -0.0,
+        2.5
+      ],
+      "maximum": [
+        42.0,
+        0.5,
+        5.0
+      ],
+      "minimum": [
+        -42.0,
+        -0.5,
+        -0.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 420.0
+    },
+    "gridfinity_shims_84x2x5mm": {
+      "area": 1196.0,
+      "center": [
+        0.0,
+        -0.0,
+        2.5
+      ],
+      "maximum": [
+        42.0,
+        1.0,
+        5.0
+      ],
+      "minimum": [
+        -42.0,
+        -1.0,
+        -0.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 840.0
+    }
+  },
+  "gridfinity_shot_glass/default": {
+    "gridfinity_shot_glass": {
+      "area": 27576.256318,
+      "center": [
+        0.0,
+        -0.0,
+        13.828384
+      ],
+      "maximum": [
+        41.785549,
+        41.785549,
+        31.816306
+      ],
+      "minimum": [
+        -41.785549,
+        -41.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 166678.382787
+    }
+  },
+  "gridfinity_shot_glass/tight": {
+    "gridfinity_shot_glass": {
+      "area": 27555.785982,
+      "center": [
+        0.0,
+        -0.0,
+        13.843306
+      ],
+      "maximum": [
+        41.785549,
+        41.785549,
+        31.816306
+      ],
+      "minimum": [
+        -41.785549,
+        -41.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 167148.867703
+    }
+  },
+  "gridfinity_silverware_set/default": {
+    "gridfinity_silverware_set_fork_module_back": {
+      "area": 52477.604754,
+      "center": [
+        -0.431088,
+        65.068681,
+        19.520668
+      ],
+      "maximum": [
+        41.785549,
+        125.785549,
+        42.487805
+      ],
+      "minimum": [
+        -41.785549,
+        -0.035549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 305814.165233
+    },
+    "gridfinity_silverware_set_fork_module_front": {
+      "area": 51073.773639,
+      "center": [
+        -0.243439,
+        -69.561503,
+        18.835313
+      ],
+      "maximum": [
+        41.785549,
+        0.035549,
+        42.68986
+      ],
+      "minimum": [
+        -41.785549,
+        -125.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 302605.298137
+    },
+    "gridfinity_silverware_set_knife_module_back": {
+      "area": 71026.752914,
+      "center": [
+        -0.0,
+        63.272481,
+        19.722959
+      ],
+      "maximum": [
+        41.785549,
+        125.785549,
+        42.001164
+      ],
+      "minimum": [
+        -41.785549,
+        -0.035549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 380954.500903
+    },
+    "gridfinity_silverware_set_knife_module_front": {
+      "area": 49495.768637,
+      "center": [
+        -0.0,
+        -64.603245,
+        19.318618
+      ],
+      "maximum": [
+        41.785549,
+        0.035549,
+        42.001243
+      ],
+      "minimum": [
+        -41.785549,
+        -125.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 386377.388039
+    },
+    "gridfinity_silverware_set_spoon_module_back": {
+      "area": 52383.064803,
+      "center": [
+        -1.752024,
+        63.289714,
+        18.870492
+      ],
+      "maximum": [
+        41.785549,
+        125.785549,
+        42.095627
+      ],
+      "minimum": [
+        -41.785549,
+        -0.035549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 275961.808791
+    },
+    "gridfinity_silverware_set_spoon_module_front": {
+      "area": 50764.275111,
+      "center": [
+        0.626643,
+        -69.627132,
+        18.874463
+      ],
+      "maximum": [
+        41.785549,
+        0.035549,
+        42.68986
+      ],
+      "minimum": [
+        -41.785549,
+        -125.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 303706.391659
+    },
+    "gridfinity_silverware_set_steak_knife_module_back": {
+      "area": 91312.015669,
+      "center": [
+        0.0,
+        63.197124,
+        21.02225
+      ],
+      "maximum": [
+        83.785439,
+        125.785549,
+        42.001164
+      ],
+      "minimum": [
+        -83.785549,
+        -0.035549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 844523.12443
+    },
+    "gridfinity_silverware_set_steak_knife_module_front": {
+      "area": 95730.849152,
+      "center": [
+        0.0,
+        -64.626563,
+        17.933825
+      ],
+      "maximum": [
+        83.785439,
+        0.035549,
+        43.065708
+      ],
+      "minimum": [
+        -83.785549,
+        -125.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 693824.283994
+    }
+  },
+  "gridfinity_silverware_set/tight": {
+    "gridfinity_silverware_set_fork_module_back": {
+      "area": 52453.33087,
+      "center": [
+        -0.413965,
+        64.96848,
+        19.577147
+      ],
+      "maximum": [
+        41.785549,
+        125.785549,
+        42.487805
+      ],
+      "minimum": [
+        -41.785549,
+        -0.035549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 308681.693217
+    },
+    "gridfinity_silverware_set_fork_module_front": {
+      "area": 51117.02186,
+      "center": [
+        -0.232145,
+        -69.49518,
+        18.874583
+      ],
+      "maximum": [
+        41.785549,
+        0.035549,
+        42.68986
+      ],
+      "minimum": [
+        -41.785549,
+        -125.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 304216.541887
+    },
+    "gridfinity_silverware_set_knife_module_back": {
+      "area": 71026.752914,
+      "center": [
+        -0.0,
+        63.272481,
+        19.722959
+      ],
+      "maximum": [
+        41.785549,
+        125.785549,
+        42.001164
+      ],
+      "minimum": [
+        -41.785549,
+        -0.035549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 380954.500903
+    },
+    "gridfinity_silverware_set_knife_module_front": {
+      "area": 49495.768637,
+      "center": [
+        -0.0,
+        -64.603245,
+        19.318618
+      ],
+      "maximum": [
+        41.785549,
+        0.035549,
+        42.001243
+      ],
+      "minimum": [
+        -41.785549,
+        -125.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 386377.388039
+    },
+    "gridfinity_silverware_set_spoon_module_back": {
+      "area": 52369.620691,
+      "center": [
+        -1.695261,
+        63.215503,
+        18.937966
+      ],
+      "maximum": [
+        41.785549,
+        125.785549,
+        42.095627
+      ],
+      "minimum": [
+        -41.785549,
+        -0.035549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 278748.535764
+    },
+    "gridfinity_silverware_set_spoon_module_front": {
+      "area": 50805.806457,
+      "center": [
+        0.600393,
+        -69.55799,
+        18.911579
+      ],
+      "maximum": [
+        41.785549,
+        0.035549,
+        42.68986
+      ],
+      "minimum": [
+        -41.785549,
+        -125.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 305256.420926
+    },
+    "gridfinity_silverware_set_steak_knife_module_back": {
+      "area": 91312.015669,
+      "center": [
+        0.0,
+        63.197124,
+        21.02225
+      ],
+      "maximum": [
+        83.785439,
+        125.785549,
+        42.001164
+      ],
+      "minimum": [
+        -83.785549,
+        -0.035549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 844523.12443
+    },
+    "gridfinity_silverware_set_steak_knife_module_front": {
+      "area": 95730.849152,
+      "center": [
+        0.0,
+        -64.626563,
+        17.933825
+      ],
+      "maximum": [
+        83.785439,
+        0.035549,
+        43.065708
+      ],
+      "minimum": [
+        -83.785549,
+        -125.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 693824.283994
+    }
+  },
+  "gridfinity_sloped_tray/default": {
+    "gridfinity_sloped_tray": {
+      "area": 81485.010964,
+      "center": [
+        0.0,
+        9.495227,
+        13.620796
+      ],
+      "maximum": [
+        104.751205,
+        62.751205,
+        37.763037
+      ],
+      "minimum": [
+        -104.751205,
+        -62.751205,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 593737.684883
+    }
+  },
+  "gridfinity_sloped_tray/shallow_angle": {
+    "gridfinity_sloped_tray": {
+      "area": 79425.303213,
+      "center": [
+        0.0,
+        8.028744,
+        12.028243
+      ],
+      "maximum": [
+        104.751205,
+        62.751205,
+        32.043422
+      ],
+      "minimum": [
+        -104.751205,
+        -62.751205,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 525511.153441
+    }
+  },
+  "gridfinity_small_snifter/default": {
+    "gridfinity_small_snifter": {
+      "area": 37815.731568,
+      "center": [
+        -1.180462,
+        0.0,
+        13.439879
+      ],
+      "maximum": [
+        62.785549,
+        41.785549,
+        31.816306
+      ],
+      "minimum": [
+        -62.785549,
+        -41.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 249524.55739
+    }
+  },
+  "gridfinity_small_snifter/tight": {
+    "gridfinity_small_snifter": {
+      "area": 37812.081988,
+      "center": [
+        -1.167908,
+        -0.0,
+        13.452535
+      ],
+      "maximum": [
+        62.785549,
+        41.785549,
+        31.816306
+      ],
+      "minimum": [
+        -62.785549,
+        -41.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 249883.447879
+    }
+  },
+  "gridfinity_spice_combo_holder/default": {
+    "gridfinity_spice_combo_holder": {
+      "area": 73499.644536,
+      "center": [
+        0.567358,
+        0.122292,
+        11.478761
+      ],
+      "maximum": [
+        62.785549,
+        83.785549,
+        28.014422
+      ],
+      "minimum": [
+        -62.785549,
+        -83.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 335948.562317
+    }
+  },
+  "gridfinity_spice_combo_holder/tight": {
+    "gridfinity_spice_combo_holder": {
+      "area": 73410.109146,
+      "center": [
+        0.569374,
+        -0.056533,
+        11.544774
+      ],
+      "maximum": [
+        62.785549,
+        83.785549,
+        28.014344
+      ],
+      "minimum": [
+        -62.785549,
+        -83.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 339137.125699
+    }
+  },
+  "gridfinity_spice_jar_holder/default": {
+    "gridfinity_spice_jar_holder": {
+      "area": 40483.674538,
+      "center": [
+        0.0,
+        0.0,
+        11.836724
+      ],
+      "maximum": [
+        62.785549,
+        41.785549,
+        28.013735
+      ],
+      "minimum": [
+        -62.785549,
+        -41.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 176783.596019
+    }
+  },
+  "gridfinity_spice_jar_holder/tight": {
+    "gridfinity_spice_jar_holder": {
+      "area": 40423.984278,
+      "center": [
+        0.0,
+        -0.0,
+        11.905938
+      ],
+      "maximum": [
+        62.785549,
+        41.785549,
+        28.013735
+      ],
+      "minimum": [
+        -62.785549,
+        -41.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 178639.185557
+    }
+  },
+  "gridfinity_tea_cup/default": {
+    "gridfinity_tea_cup": {
+      "area": 37696.719086,
+      "center": [
+        -0.685992,
+        -0.0,
+        13.540607
+      ],
+      "maximum": [
+        62.785549,
+        41.785549,
+        31.816306
+      ],
+      "minimum": [
+        -62.785549,
+        -41.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 257093.51221
+    }
+  },
+  "gridfinity_tea_cup/tight": {
+    "gridfinity_tea_cup": {
+      "area": 37691.535814,
+      "center": [
+        -0.669261,
+        0.0,
+        13.552556
+      ],
+      "maximum": [
+        62.785549,
+        41.785549,
+        31.816306
+      ],
+      "minimum": [
+        -62.785549,
+        -41.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 257448.733417
+    }
+  },
+  "gridfinity_teaspoon/default": {
+    "gridfinity_teaspoon": {
+      "area": 44397.798643,
+      "center": [
+        -0.0,
+        -0.578092,
+        20.017794
+      ],
+      "maximum": [
+        20.785549,
+        83.781869,
+        45.816306
+      ],
+      "minimum": [
+        -20.785549,
+        -83.781869,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 211777.026383
+    }
+  },
+  "gridfinity_teaspoon/tight": {
+    "gridfinity_teaspoon": {
+      "area": 44386.820577,
+      "center": [
+        0.0,
+        -0.500373,
+        20.056601
+      ],
+      "maximum": [
+        20.785549,
+        83.781869,
+        45.816306
+      ],
+      "minimum": [
+        -20.785549,
+        -83.781869,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 213281.377775
+    }
+  },
+  "gridfinity_whiskey_snifter/default": {
+    "gridfinity_whiskey_snifter": {
+      "area": 37421.627527,
+      "center": [
+        -0.379475,
+        0.0,
+        13.120034
+      ],
+      "maximum": [
+        62.785549,
+        41.785549,
+        31.816306
+      ],
+      "minimum": [
+        -62.785549,
+        -41.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 243871.508969
+    }
+  },
+  "gridfinity_whiskey_snifter/tight": {
+    "gridfinity_whiskey_snifter": {
+      "area": 37420.17346,
+      "center": [
+        -0.37631,
+        0.0,
+        13.130285
+      ],
+      "maximum": [
+        62.785549,
+        41.785549,
+        31.816306
+      ],
+      "minimum": [
+        -62.785549,
+        -41.785549,
+        -0.009957
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 244115.181601
+    }
+  },
+  "monopoly_deal_storage_box/default": {
+    "monopoly_deal_storage_box_container": {
+      "area": 38292.499917,
+      "center": [
+        -0.928211,
+        -0.356632,
+        13.32148
+      ],
+      "maximum": [
+        49.078971,
+        31.644773,
+        39.001405
+      ],
+      "minimum": [
+        -49.286085,
+        -32.358037,
+        -2.000467
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 46729.603411
+    },
+    "monopoly_deal_storage_box_lid": {
+      "area": 14632.94048,
+      "center": [
+        -1.650344,
+        -0.347896,
+        37.261611
+      ],
+      "maximum": [
+        46.077566,
+        30.553476,
+        40.53023
+      ],
+      "minimum": [
+        -49.285338,
+        -31.26674,
+        34.999693
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 25626.488276
+    }
+  },
+  "monopoly_deal_storage_box/plain_lid": {
+    "monopoly_deal_storage_box_lid": {
+      "area": 13415.14208,
+      "center": [
+        -1.649161,
+        -0.356632,
+        37.166968
+      ],
+      "maximum": [
+        46.077566,
+        30.553476,
+        40.53023
+      ],
+      "minimum": [
+        -49.285338,
+        -31.26674,
+        34.999693
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 24743.91102
+    }
+  },
+  "oxo_ice_cream_scoop_trigger_keeper/default": {
+    "oxo_ice_cream_scoop_trigger_keeper": {
+      "area": 1232.081174,
+      "center": [
+        17.457215,
+        -2.528499,
+        1.81
+      ],
+      "maximum": [
+        38.2,
+        4.2,
+        3.62
+      ],
+      "minimum": [
+        -4.2,
+        -18.000342,
+        -0.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 1150.826236
+    }
+  },
+  "oxo_ice_cream_scoop_trigger_keeper/wide": {
+    "oxo_ice_cream_scoop_trigger_keeper": {
+      "area": 1263.361174,
+      "center": [
+        18.469877,
+        -2.40935,
+        1.81
+      ],
+      "maximum": [
+        40.2,
+        4.2,
+        3.62
+      ],
+      "minimum": [
+        -4.2,
+        -18.000342,
+        -0.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 1181.234236
+    }
+  },
+  "platypus_quickdraw_backflush_adapter/default": {
+    "platypus_quickdraw_backflush_adapter": {
+      "area": 6994.807896,
+      "center": [
+        0.017738,
+        -0.009,
+        10.930508
+      ],
+      "maximum": [
+        19.011527,
+        19.005621,
+        26.0113
+      ],
+      "minimum": [
+        -19.011527,
+        -19.005621,
+        -0.011527
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 11384.4038
+    }
+  },
+  "platypus_quickdraw_backflush_adapter/loose": {
+    "platypus_quickdraw_backflush_adapter": {
+      "area": 6994.78065,
+      "center": [
+        0.018302,
+        -0.00911,
+        10.962463
+      ],
+      "maximum": [
+        19.011527,
+        19.005621,
+        26.0113
+      ],
+      "minimum": [
+        -19.011527,
+        -19.005621,
+        -0.011527
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 11247.084318
+    }
+  },
+  "ratchet_toothpaste_tube_squeezer/default": {
+    "ratchet_toothpaste_tube_squeezer_body": {
+      "area": 8822.856093,
+      "center": [
+        1.948285,
+        3.374523,
+        31.903968
+      ],
+      "maximum": [
+        13.042575,
+        13.041769,
+        71.059179
+      ],
+      "minimum": [
+        -13.039643,
+        -13.002049,
+        -0.006089
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 7555.740169
+    },
+    "ratchet_toothpaste_tube_squeezer_handle": {
+      "area": 2270.130394,
+      "center": [
+        0.0,
+        -0.0,
+        2.742043
+      ],
+      "maximum": [
+        13.780396,
+        13.7879,
+        7.894314
+      ],
+      "minimum": [
+        -13.774125,
+        -13.766651,
+        -0.011219
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 1986.754752
+    },
+    "ratchet_toothpaste_tube_squeezer_nut": {
+      "area": 1375.86713,
+      "center": [
+        -0.000887,
+        -0.005339,
+        5.634121
+      ],
+      "maximum": [
+        7.237309,
+        7.220524,
+        12.088388
+      ],
+      "minimum": [
+        -7.170247,
+        -7.220524,
+        -0.088388
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 1322.655135
+    },
+    "ratchet_toothpaste_tube_squeezer_ratchet": {
+      "area": 707.826407,
+      "center": [
+        -4e-06,
+        -1e-06,
+        1.400465
+      ],
+      "maximum": [
+        9.250741,
+        9.250741,
+        4.014128
+      ],
+      "minimum": [
+        -9.250741,
+        -9.250741,
+        -0.002351
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 355.519386
+    },
+    "ratchet_toothpaste_tube_squeezer_shaft": {
+      "area": 3037.755254,
+      "center": [
+        -0.003579,
+        42.970412,
+        3.0
+      ],
+      "maximum": [
+        7.5,
+        89.042026,
+        6.044582
+      ],
+      "minimum": [
+        -7.5,
+        -0.0,
+        -0.044582
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 3353.302041
+    }
+  },
+  "ratchet_toothpaste_tube_squeezer/wide": {
+    "ratchet_toothpaste_tube_squeezer_body": {
+      "area": 9355.525466,
+      "center": [
+        1.97688,
+        3.42405,
+        34.374941
+      ],
+      "maximum": [
+        13.042575,
+        13.041769,
+        76.059179
+      ],
+      "minimum": [
+        -13.039643,
+        -13.002049,
+        -0.006089
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 8048.391851
+    },
+    "ratchet_toothpaste_tube_squeezer_handle": {
+      "area": 2270.130394,
+      "center": [
+        0.0,
+        -0.0,
+        2.742043
+      ],
+      "maximum": [
+        13.780396,
+        13.7879,
+        7.894314
+      ],
+      "minimum": [
+        -13.774125,
+        -13.766651,
+        -0.011219
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 1986.754752
+    },
+    "ratchet_toothpaste_tube_squeezer_nut": {
+      "area": 1375.86713,
+      "center": [
+        -0.000887,
+        -0.005339,
+        5.634121
+      ],
+      "maximum": [
+        7.237309,
+        7.220524,
+        12.088388
+      ],
+      "minimum": [
+        -7.170247,
+        -7.220524,
+        -0.088388
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 1322.655135
+    },
+    "ratchet_toothpaste_tube_squeezer_ratchet": {
+      "area": 707.826407,
+      "center": [
+        -4e-06,
+        -1e-06,
+        1.400465
+      ],
+      "maximum": [
+        9.250741,
+        9.250741,
+        4.014128
+      ],
+      "minimum": [
+        -9.250741,
+        -9.250741,
+        -0.002351
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 355.519386
+    },
+    "ratchet_toothpaste_tube_squeezer_shaft": {
+      "area": 3206.866796,
+      "center": [
+        -0.003661,
+        45.464454,
+        3.0
+      ],
+      "maximum": [
+        7.5,
+        94.040539,
+        6.044582
+      ],
+      "minimum": [
+        -7.5,
+        -0.0,
+        -0.044582
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 3533.805691
+    }
+  }
+}

@@ -2,16 +2,14 @@
 
 ## Repository purpose
 
-This repository builds parametric, 3D-printable models with Python 3.11 and CadQuery. Keep model source editable and deterministic; dimensions are in millimeters unless explicitly documented otherwise.
+This repository builds parametric, 3D-printable models with Python 3.12 and CadQuery. Keep model source editable and deterministic; dimensions are in millimeters unless explicitly documented otherwise.
 
 ## Setup and common commands
 
 Run commands from the repository root.
 
 ```bash
-python3.11 -m venv .venv
-.venv/bin/python -m pip install --upgrade pip
-.venv/bin/python -m pip install -e '.[dev]'
+uv sync
 
 MODEL=gridfinity_shims
 .venv/bin/generate-model list
@@ -19,6 +17,7 @@ MODEL=gridfinity_shims
 .venv/bin/python preview.py "$MODEL" --no-preview
 .venv/bin/python preview.py "$MODEL" --views isometric,top,front,right
 .venv/bin/python -m unittest discover -s tests
+.venv/bin/python scripts/geometry_baseline.py check
 .venv/bin/python -m ruff check .
 .venv/bin/python -m ruff format --check .
 ```
@@ -53,6 +52,8 @@ MODEL=gridfinity_shims
 - `preview.py`: geometry inspection, preview rendering, and export helper.
 - `tests/`: `unittest` tests, including geometry-policy coverage.
 - `docs/stl_validation.md`: baseline-mesh comparison procedure.
+- `scripts/geometry_baseline.py`: checks each model's measurements against `tests/geometry_baselines.json`.
+- `src/print_models/cadquery_speedups.py`: temporary workaround for a slow CadQuery lookup.
 - `scripts/validate_stl_match.py`: lightweight bidirectional STL comparison tool.
 - `exports/source/`: local reference meshes and images when present; treat them as validation inputs, not editable model source.
 
@@ -69,7 +70,7 @@ MODEL=gridfinity_shims
 
 ## Code conventions
 
-- Support the Python range declared in `pyproject.toml` (`>=3.10,<3.13`); use Python 3.11 for local setup.
+- Support the Python range declared in `pyproject.toml` (`>=3.12,<3.13`). Change dependencies with `uv add` or `uv lock`, and commit `uv.lock`.
 - Follow the Ruff configuration in `pyproject.toml`: 100-character lines and the `E`, `F`, `I`, `UP`, and `B` rule sets.
 - Preserve type annotations and descriptive parameter names. Do not add lint or type-check suppression comments.
 - Keep imports at module scope unless a local import intentionally avoids loading heavy CAD dependencies before model construction.
@@ -92,6 +93,7 @@ MODEL=gridfinity_shims
 
 - Review the combined command's bounding box, extents, volume, area, center of mass, critical clearances, wall thicknesses, orientation, mating parts, and split interfaces as applicable. Do not repeat separate inspect, preview, and export builds after an equivalent combined run succeeds.
 - **Shared or cross-model Python change:** run the full `unittest` suite when changing shared CAD helpers, CLI/export/filename behavior, catalog machinery, or behavior affecting multiple models. A model-only implementation or registration entry does not by itself require the full suite.
+- **Geometry baselines:** after changing a model or shared geometry code, run `scripts/geometry_baseline.py check` (add model names to limit it). If the change is intended, run `record` for the affected models only, review the JSON diff, and commit it with the change. Add a case for new models and new geometry options.
 - After Python source or test changes, run Ruff lint and format checks in addition to the appropriately scoped tests.
 - Export final model deliverables explicitly as STL only.
 - Run reference-STL validation only when the task is matching a reference mesh or its acceptance criteria require mesh fidelity. Follow `docs/stl_validation.md`; compare coordinate frames and scalar geometry before bidirectional surface distances, and never rely on a one-sided distance alone.
@@ -100,7 +102,7 @@ MODEL=gridfinity_shims
 ## Change boundaries
 
 - Do not hand-edit generated CAD outputs or cached files.
-- Do not run `make clean`; it deletes everything under `exports/`, including local reference assets in `exports/source/`.
+- `make clean` empties `build/` only. Never delete `exports/source/`, which holds local reference assets.
 - Do not modify or replace reference assets in `exports/source/` unless the task explicitly requires it.
 - Keep unrelated working-tree changes intact and avoid destructive Git operations.
 - Ask before adding dependencies or changing the supported Python range.
