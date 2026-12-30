@@ -16,14 +16,14 @@ EXPORT_FLAGS = $(foreach format,$(EXPORT_FORMATS),--export $(format))
 
 help:
 	@printf "CadQuery workflow targets:\n"
-	@printf "  make setup                         Install editable package\n"
+	@printf "  make setup                         Create the locked environment\n"
 	@printf "  make list                          List registered models\n"
 	@printf "  make describe MODEL=name           Show model parameters\n"
 	@printf "  make preview MODEL=name            Render previews + inspect geometry\n"
 	@printf "  make inspect MODEL=name            Inspect geometry without rendering\n"
 	@printf "  make export MODEL=name             Export selected model formats\n"
 	@printf "  make export-all                    Export every registered model\n"
-	@printf "  make clean                         Remove generated build/export files\n"
+	@printf "  make clean                         Empty the build directory\n"
 	@printf "\nExamples:\n"
 	@printf "  make preview MODEL=gridfinity_box VIEWS=top,front\n"
 	@printf "  make preview MODEL=gridfinity_box PREVIEW_FORMAT=svg\n"
@@ -31,8 +31,7 @@ help:
 	@printf "  make export MODEL=gridfinity_box EXPORT_FORMATS='stl step'\n"
 
 setup:
-	$(PYTHON) -m pip install --upgrade pip
-	$(PYTHON) -m pip install -e '.[dev]'
+	uv sync
 
 list:
 	generate-model list
@@ -55,6 +54,4 @@ export-all:
 all: export-all
 
 clean:
-	rm -rf build/* exports/*
-	mkdir -p build exports
-	touch build/.gitkeep exports/.gitkeep
+	rm -rf build/*
