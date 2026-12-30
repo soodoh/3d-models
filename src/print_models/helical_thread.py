@@ -1,12 +1,17 @@
-"""Reusable lofted helical-thread geometry for printable CadQuery models."""
+"""Reusable lofted helical-thread geometry for printable models."""
 
 from __future__ import annotations
 
 import math
+from typing import TYPE_CHECKING
+
+from print_models.solids import loft_polygons
+
+if TYPE_CHECKING:
+    from build123d import Part
 
 
 def twisted_thread(
-    cq,
     *,
     pitch_mm: float,
     root_radius_mm: float,
@@ -16,7 +21,7 @@ def twisted_thread(
     profile_samples: int = 16,
     section_degrees: float = 30.0,
     right_hand: bool = True,
-):
+) -> Part:
     """Build a solid helical thread from a rotating radial profile.
 
     The result includes the core through ``root_radius_mm``. Union it with a shaft for an
@@ -37,38 +42,20 @@ def twisted_thread(
     section_heights = tuple(height_mm * index / section_count for index in range(section_count + 1))
     handedness = 1.0 if right_hand else -1.0
 
-    workplane = (
-        cq.Workplane("XY")
-        .polyline(
-            _thread_profile_points(
+    sections = [
+        [
+            (x, y, section_height_mm)
+            for x, y in _thread_profile_points(
                 root_radius_mm,
                 major_radius_mm,
                 crest_half_degrees,
-                phase_degrees=0.0,
+                phase_degrees=handedness * 360.0 * section_height_mm / pitch_mm,
                 profile_samples=profile_samples,
             )
-        )
-        .close()
-    )
-    previous_height_mm = 0.0
-    for section_height_mm in section_heights[1:]:
-        phase_degrees = handedness * 360.0 * section_height_mm / pitch_mm
-        workplane = (
-            workplane.workplane(offset=section_height_mm - previous_height_mm)
-            .polyline(
-                _thread_profile_points(
-                    root_radius_mm,
-                    major_radius_mm,
-                    crest_half_degrees,
-                    phase_degrees=phase_degrees,
-                    profile_samples=profile_samples,
-                )
-            )
-            .close()
-        )
-        previous_height_mm = section_height_mm
-
-    return workplane.loft(combine=True, ruled=True)
+        ]
+        for section_height_mm in section_heights
+    ]
+    return loft_polygons(sections, ruled=True)
 
 
 def _thread_profile_points(

@@ -1,4 +1,4 @@
-"""Tests for exporting, drawing, and separating models that use different CAD libraries."""
+"""Tests for measuring, exporting, and drawing models."""
 
 import argparse
 import contextlib
@@ -10,7 +10,7 @@ from pathlib import Path
 
 from build123d import Box, Cylinder
 
-from print_models.catalog import cad_library, group_by_library, load_models
+from print_models.catalog import load_models
 from print_models.cli import export_models
 from print_models.shapes import draw_svg, export_shape, measure_shape
 
@@ -45,12 +45,10 @@ class ShapeTests(unittest.TestCase):
                 self.assertTrue(list(root.iter("{http://www.w3.org/2000/svg}path")))
 
 
-class LibrarySeparationTests(unittest.TestCase):
-    def test_exports_models_from_both_libraries_in_one_command(self) -> None:
+class ExportTests(unittest.TestCase):
+    def test_exports_several_models_in_one_command(self) -> None:
         names = ("gridfinity_shims", "oxo_ice_cream_scoop_trigger_keeper")
         models = {name: module for name, module in load_models().items() if name in names}
-        self.assertEqual(len(group_by_library(models)), 2)
-        self.assertEqual(cad_library(models["gridfinity_shims"]), "build123d")
 
         with tempfile.TemporaryDirectory() as directory:
             args = argparse.Namespace(

@@ -3,8 +3,13 @@
 from __future__ import annotations
 
 import math
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from build123d import Part
 
 NAME = "oxo_ice_cream_scoop_trigger_keeper"
+CAD_LIBRARY = "build123d"
 DESCRIPTION = (
     "PETG peg-lock clip for holding the OXO Classic Swipe ice-cream scoop trigger closed "
     "through an existing gear slot."
@@ -60,9 +65,11 @@ def build(
     peg_minor_mm: float = DEFAULT_PEG_MINOR_MM,
     peg_angle_degrees: float = DEFAULT_PEG_ANGLE_DEGREES,
     trigger_lip_mm: float = DEFAULT_TRIGGER_LIP_MM,
-):
+) -> Part:
     """Build the single fitted peg-lock clip."""
-    import cadquery as cq
+    from build123d import Plane, Polygon, Pos, SlotOverall, extrude
+
+    from print_models.gridfinity import box_between
 
     _validate_parameters(
         handle_span_mm=handle_span_mm,
@@ -77,65 +84,33 @@ def build(
         trigger_lip_mm=trigger_lip_mm,
     )
 
-    bridge = (
-        cq.Workplane("XY")
-        .box(
-            handle_span_mm + 2.0 * body_thickness_mm,
-            body_thickness_mm,
-            body_width_mm,
-        )
-        .translate((handle_span_mm / 2.0, body_thickness_mm / 2.0, body_width_mm / 2.0))
+    handle_edge = handle_span_mm
+    outer_edge = handle_span_mm + body_thickness_mm
+    width = (0.0, body_width_mm)
+    bridge = box_between((-body_thickness_mm, outer_edge), (0.0, body_thickness_mm), width)
+    peg_leg = box_between((-body_thickness_mm, 0.0), (-peg_drop_mm, 0.0), width)
+    trigger_leg = box_between((handle_edge, outer_edge), (-trigger_leg_drop_mm, 0.0), width)
+    trigger_lip = extrude(
+        Polygon(
+            (handle_edge, -trigger_leg_drop_mm),
+            (handle_edge - trigger_lip_mm, -trigger_leg_drop_mm),
+            (handle_edge, -trigger_leg_drop_mm + TRIGGER_LIP_RAMP_MM),
+            align=None,
+        ),
+        amount=body_width_mm,
+        dir=(0, 0, 1),
     )
-    peg_leg = (
-        cq.Workplane("XY")
-        .box(body_thickness_mm, peg_drop_mm, body_width_mm)
-        .translate(
-            (
-                -body_thickness_mm / 2.0,
-                -peg_drop_mm / 2.0,
-                body_width_mm / 2.0,
-            )
-        )
-    )
-    trigger_leg = (
-        cq.Workplane("XY")
-        .box(body_thickness_mm, trigger_leg_drop_mm, body_width_mm)
-        .translate(
-            (
-                handle_span_mm + body_thickness_mm / 2.0,
-                -trigger_leg_drop_mm / 2.0,
-                body_width_mm / 2.0,
-            )
-        )
-    )
-    trigger_lip = (
-        cq.Workplane("XY")
-        .moveTo(handle_span_mm, -trigger_leg_drop_mm)
-        .lineTo(handle_span_mm - trigger_lip_mm, -trigger_leg_drop_mm)
-        .lineTo(handle_span_mm, -trigger_leg_drop_mm + TRIGGER_LIP_RAMP_MM)
-        .close()
-        .extrude(body_width_mm)
-    )
-    peg = (
-        cq.Workplane(
-            "XZ",
-            origin=(
-                -body_thickness_mm / 2.0,
-                -peg_drop_mm + PEG_JOIN_OVERLAP_MM,
-                body_width_mm / 2.0,
-            ),
-        )
-        .slot2D(peg_major_mm, peg_minor_mm, angle=peg_angle_degrees)
-        .extrude(peg_length_mm + PEG_JOIN_OVERLAP_MM)
+    peg = Pos(
+        -body_thickness_mm / 2.0, -peg_drop_mm + PEG_JOIN_OVERLAP_MM, body_width_mm / 2.0
+    ) * extrude(
+        Plane.XZ * SlotOverall(peg_major_mm, peg_minor_mm, rotation=peg_angle_degrees),
+        amount=peg_length_mm + PEG_JOIN_OVERLAP_MM,
     )
 
     # Keep the terminal faces square so the peg base and enlarged trigger lip meet their legs
-    # without notches at either junction.
-    frame = bridge.union(peg_leg).union(trigger_leg).clean()
-    assembly = frame.union(trigger_lip).union(peg).clean()
-
-    # Lay the broad face on the bed for layer continuity through both legs and the bridge.
-    return assembly.translate((0.0, 0.0, -assembly.val().BoundingBox().zmin)).clean()
+    # without notches at either junction. The broad face lies on the bed for layer continuity
+    # through both legs and the bridge.
+    return bridge + peg_leg + trigger_leg + trigger_lip + peg
 
 
 def _capsule_projected_size(

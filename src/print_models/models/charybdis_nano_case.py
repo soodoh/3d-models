@@ -5,8 +5,15 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from print_models.solids import cone_between, cylinders_at
+
+if TYPE_CHECKING:
+    from build123d import Part, Solid, Wire
 
 NAME = "charybdis_nano_case"
+CAD_LIBRARY = "build123d"
 DESCRIPTION = "Handwired Charybdis Nano halves, bottom plates, and rear controller holders."
 PARAMETERS = {
     "row_spacing_mm": 21.8,
@@ -125,8 +132,10 @@ def build(
     floor_z_mm: float = -14.0,
     bottom_plate_thickness_mm: float = 2.5,
     fit_clearance_mm: float = 0.25,
-):
+) -> dict[str, Part]:
     """Build both halves with their bottom plates and controller holders."""
+    from build123d import Plane
+
     grid, thumbs = key_layout(
         row_spacing_mm=row_spacing_mm,
         row_rise_mm=row_rise_mm,
@@ -164,11 +173,11 @@ def build(
     holder = _build_holder(floor_z_mm, wall_thickness_mm, fit_clearance_mm, port_shift_mm)
     return {
         "right_case": right,
-        "left_case": left.mirror("YZ"),
+        "left_case": left.mirror(Plane.YZ),
         "right_bottom_plate": right_plate,
-        "left_bottom_plate": left_plate.mirror("YZ"),
+        "left_bottom_plate": left_plate.mirror(Plane.YZ),
         "right_controller_holder": holder,
-        "left_controller_holder": holder.mirror("YZ"),
+        "left_controller_holder": holder.mirror(Plane.YZ),
     }
 
 
@@ -227,11 +236,11 @@ def _build_half(
     wall_mm: float,
     floor_z_mm: float,
     plate_mm: float,
-):
-    import cadquery as cq
+) -> tuple[Part, Part]:
+    from build123d import Axis, Face, Kind, Part, Pos, extrude
 
-    outer = _fuse(_pieces(grid, thumbs, has_ball, wall_mm, floor_z_mm))
-    inner = _fuse(_pieces(grid, thumbs, has_ball, 0.0, floor_z_mm - 1.0))
+    outer = Part() + _pieces(grid, thumbs, has_ball, wall_mm, floor_z_mm)
+    inner = Part() + _pieces(grid, thumbs, has_ball, 0.0, floor_z_mm - 1.0)
     shift_mm = grid[0, 0].center[0] - COLUMNS[0][0]
     bay = _box(
         BAY_LEFT_MM + shift_mm,
@@ -249,23 +258,21 @@ def _build_half(
         floor_z_mm - 1.0,
         BAY_HEIGHT_MM + 1.0 - wall_mm,
     )
-    outer = outer.fuse(bay).clean()
-    slab = outer.intersect(_box(-200, 200, -200, 200, floor_z_mm, 0.5))
-    footprint = cq.Workplane("XY").newObject([slab]).faces("<Z").val().outerWire()
+    outer += bay
+    slab = outer & _box(-200, 200, -200, 200, floor_z_mm, 0.5)
+    footprint = slab.faces().sort_by(Axis.Z)[0].outer_wire()
     # Shrinking the footprint keeps every vertical wall at full thickness where columns step.
-    inset = max(_simplify(footprint).offset2D(-wall_mm), key=lambda wire: wire.Length())
-    limit = cq.Solid.extrudeLinear(inset, [], cq.Vector(0, 0, 120)).translate(cq.Vector(0, 0, -1))
-    cavity = inner.fuse(bay_inner).intersect(limit)
+    inset = _simplify(footprint).offset_2d(-wall_mm, Kind.ARC)
+    limit = Pos(0, 0, -1) * extrude(Face(inset), amount=120, dir=(0, 0, 1))
+    cavity = (inner + bay_inner) & limit
     screws = screw_positions(has_ball, grid, thumbs)
-    posts = cq.Workplane("XY", origin=(0, 0, floor_z_mm)).pushPoints(screws)
-    posts = posts.circle(SCREW_POST_RADIUS_MM).extrude(SCREW_POST_HEIGHT_MM).vals()
-    shell = outer.cut(cavity).fuse(*[post.intersect(outer) for post in posts])
+    posts = cylinders_at(screws, SCREW_POST_RADIUS_MM, floor_z_mm, SCREW_POST_HEIGHT_MM)
+    shell = outer - cavity + (posts & outer)
 
     cuts = []
     for key in [*grid.values(), *thumbs]:
         cuts.extend(_switch_cuts(key, switch_opening_mm))
-    holes = cq.Workplane("XY", origin=(0, 0, floor_z_mm)).pushPoints(screws)
-    cuts.extend(holes.circle(INSERT_RADIUS_MM).extrude(INSERT_DEPTH_MM).vals())
+    cuts.append(cylinders_at(screws, INSERT_RADIUS_MM, floor_z_mm, INSERT_DEPTH_MM))
     cuts.append(
         _box(
             PORT_CENTER_X_MM + shift_mm - PORT_WIDTH_MM / 2.0,
@@ -281,25 +288,18 @@ def _build_half(
             _ball_cylinder(BALL_SEAT_RADIUS_MM, BALL_SEAT_BOTTOM_MM - 1.0, BALL_FLANGE_STOP_MM)
         )
         cuts.append(_ball_cylinder(BALL_LIP_RADIUS_MM, BALL_FLANGE_STOP_MM - 1.0, 40.0))
-    case = cq.Workplane("XY").newObject([shell.cut(*cuts).clean()])
-    if case.solids().size() != 1:
+    case = shell - cuts
+    if len(case.solids()) != 1:
         raise ValueError("this layout leaves a screw post or wall detached from the case")
 
-    plate = cq.Workplane("XY").newObject(
-        [cq.Solid.extrudeLinear(footprint, [], cq.Vector(0, 0, -plate_mm))]
-    )
+    plate = extrude(Face(footprint), amount=plate_mm, dir=(0, 0, -1))
     bottom_z_mm = floor_z_mm - plate_mm
     head_depth_mm = SCREW_HEAD_RADIUS_MM - SCREW_RADIUS_MM
-    for x_mm, y_mm in screws:
-        hole = cq.Workplane("XY", origin=(x_mm, y_mm, bottom_z_mm))
-        plate = plate.cut(hole.circle(SCREW_RADIUS_MM).extrude(plate_mm))
-        plate = plate.cut(
-            hole.circle(SCREW_HEAD_RADIUS_MM)
-            .workplane(offset=head_depth_mm)
-            .circle(SCREW_RADIUS_MM)
-            .loft(combine=True)
-        )
-    return case, plate
+    plate -= cylinders_at(screws, SCREW_RADIUS_MM, bottom_z_mm, plate_mm)
+    screw_head = cone_between(
+        (bottom_z_mm, SCREW_HEAD_RADIUS_MM), (bottom_z_mm + head_depth_mm, SCREW_RADIUS_MM)
+    )
+    return case, plate - [Pos(x_mm, y_mm, 0.0) * screw_head for x_mm, y_mm in screws]
 
 
 def _pieces(
@@ -308,7 +308,7 @@ def _pieces(
     has_ball: bool,
     wall_mm: float,
     floor_z_mm: float,
-) -> list:
+) -> list[Solid]:
     """Return convex columns that fill the case, or its cavity when the wall is zero."""
     levels = (PLATE_TOP_MM, PLATE_BOTTOM_MM) if wall_mm else (PLATE_BOTTOM_MM,)
     last_column = len(COLUMNS) - 1
@@ -401,7 +401,7 @@ def _pieces(
     return pieces
 
 
-def _switch_cuts(key: Key, opening_mm: float) -> list:
+def _switch_cuts(key: Key, opening_mm: float) -> list[Part]:
     clip_top_mm = PLATE_TOP_MM - CLIP_PLATE_MM
     return [
         _key_box(key, opening_mm, opening_mm, PLATE_BOTTOM_MM - 3.0, KEYCAP_BOTTOM_MM + 0.1),
@@ -411,9 +411,9 @@ def _switch_cuts(key: Key, opening_mm: float) -> list:
     ]
 
 
-def _build_holder(floor_z_mm: float, wall_mm: float, clearance_mm: float, shift_mm: float):
+def _build_holder(floor_z_mm: float, wall_mm: float, clearance_mm: float, shift_mm: float) -> Part:
     """Build the rear port plate with a tray for the controller, TRRS jack, and reset button."""
-    import cadquery as cq
+    from build123d import Axis, Pos
 
     lip_mm = 1.5
     half_width_mm = PORT_WIDTH_MM / 2.0 - clearance_mm
@@ -471,7 +471,7 @@ def _build_holder(floor_z_mm: float, wall_mm: float, clearance_mm: float, shift_
             3.0,
         )
     )
-    solid = body.fuse(*parts)
+    holder = body + parts
 
     face = outside + 1.2
     skin = front + 1.4
@@ -479,9 +479,9 @@ def _build_holder(floor_z_mm: float, wall_mm: float, clearance_mm: float, shift_
     usb = _box(board_x_mm - 4.8, board_x_mm + 4.8, front - 1, face + 1, usb_z_mm - 1.9, 3.8)
     usb_recess = _box(board_x_mm - 6.6, board_x_mm + 6.6, skin, face + 1, usb_z_mm - 3.7, 7.4)
 
-    def bore(x_mm: float, z_mm: float, radius_mm: float, start: float, end: float):
-        plane = cq.Workplane("XZ", origin=(x_mm, start, z_mm))
-        return plane.circle(radius_mm).extrude(-(end - start)).val()
+    def bore(x_mm: float, z_mm: float, radius_mm: float, start: float, end: float) -> Part:
+        upright = cylinders_at([(0.0, 0.0)], radius_mm, start, end - start)
+        return Pos(x_mm, 0.0, z_mm) * upright.rotate(Axis.X, -90.0)
 
     cuts = [
         usb,
@@ -492,34 +492,32 @@ def _build_holder(floor_z_mm: float, wall_mm: float, clearance_mm: float, shift_
     ]
     # Leave the plug room below the reset button so its actuator stays supported.
     cuts.append(_box(jack_x_mm - 4.4, jack_x_mm + 4.4, skin, face + 1, 0.0, jack_z_mm + 2.9))
-    solid = solid.cut(*cuts).clean()
-    return (
-        cq.Workplane("XY")
-        .newObject([solid])
-        .translate((PORT_CENTER_X_MM + shift_mm, BAY_BACK_Y_MM - wall_mm, floor_z_mm))
-    )
+    position = Pos(PORT_CENTER_X_MM + shift_mm, BAY_BACK_Y_MM - wall_mm, floor_z_mm)
+    return position * (holder - cuts)
 
 
-def _box(x_min: float, x_max: float, y_min: float, y_max: float, z_min: float, height: float):
-    import cadquery as cq
+def _box(
+    x_min: float, x_max: float, y_min: float, y_max: float, z_min: float, height: float
+) -> Part:
+    from print_models.gridfinity import box_between
 
-    return cq.Solid.makeBox(x_max - x_min, y_max - y_min, height, cq.Vector(x_min, y_min, z_min))
-
-
-def _key_box(key: Key, x_mm: float, y_mm: float, z_min: float, z_max: float):
-    import cadquery as cq
-
-    plane = cq.Plane(origin=key.center, xDir=key.x_axis, normal=key.normal)
-    return cq.Workplane(plane).workplane(offset=z_min).rect(x_mm, y_mm).extrude(z_max - z_min).val()
+    return box_between((x_min, x_max), (y_min, y_max), (z_min, z_min + height))
 
 
-def _ball_cylinder(radius_mm: float, start_mm: float, end_mm: float):
-    import cadquery as cq
+def _key_box(key: Key, x_mm: float, y_mm: float, z_min: float, z_max: float) -> Part:
+    from build123d import Plane
 
-    start = _combine(BALL_CENTER, (start_mm, BALL_AXIS))
-    return cq.Solid.makeCylinder(
-        radius_mm, end_mm - start_mm, cq.Vector(*start), cq.Vector(*BALL_AXIS)
-    )
+    from print_models.gridfinity import block
+
+    plane = Plane(origin=key.center, x_dir=key.x_axis, z_dir=key.normal)
+    return plane * block((x_mm, y_mm), z_min, z_max - z_min)
+
+
+def _ball_cylinder(radius_mm: float, start_mm: float, end_mm: float) -> Part:
+    from build123d import Plane
+
+    plane = Plane(origin=BALL_CENTER, z_dir=BALL_AXIS)
+    return plane * cylinders_at([(0.0, 0.0)], radius_mm, start_mm, end_mm - start_mm)
 
 
 def _ball_ring(radius_mm: float, along_mm: float, segments: int = 48) -> list[Vector]:
@@ -540,9 +538,9 @@ def _ball_ring(radius_mm: float, along_mm: float, segments: int = 48) -> list[Ve
     return points
 
 
-def _column(points: Sequence[Vector], floor_z_mm: float):
+def _column(points: Sequence[Vector], floor_z_mm: float) -> Solid:
     """Return the convex hull of the points and their projection onto the floor."""
-    import cadquery as cq
+    from build123d import Face, Shell, Solid, Wire
     from scipy.spatial import ConvexHull
 
     points = [*points, *((x, y, floor_z_mm) for x, y, _ in points)]
@@ -566,16 +564,15 @@ def _column(points: Sequence[Vector], floor_z_mm: float):
                 _dot(_combine(p, (-1.0, m)), y), _dot(_combine(p, (-1.0, m)), x)
             )
         )
-        wire = cq.Wire.makePolygon([cq.Vector(*vertex) for vertex in vertices], close=True)
-        faces.append(cq.Face.makeFromWires(wire))
-    return cq.Solid.makeSolid(cq.Shell.makeShell(faces))
+        faces.append(Face(Wire.make_polygon(vertices, close=True)))
+    return Solid(Shell(faces))
 
 
-def _simplify(outline):
+def _simplify(outline: Wire) -> Wire:
     """Drop tiny and nearly straight segments, which make the CAD kernel's offset fail."""
-    import cadquery as cq
+    from build123d import Wire
 
-    points = [vertex.toTuple() for vertex in outline.Vertices()]
+    points = [tuple(edge @ 0) for edge in outline.order_edges()]
     changed = True
     while changed:
         changed = False
@@ -588,11 +585,7 @@ def _simplify(outline):
                 del points[index]
                 changed = True
                 break
-    return cq.Wire.makePolygon([cq.Vector(*point) for point in points], close=True)
-
-
-def _fuse(solids: Sequence):
-    return solids[0].fuse(*solids[1:]).clean()
+    return Wire.make_polygon(points, close=True)
 
 
 def _combine(origin: Sequence[float], *terms: tuple[float, Sequence[float]]) -> Vector:

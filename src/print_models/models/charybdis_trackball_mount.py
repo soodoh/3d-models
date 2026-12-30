@@ -3,8 +3,15 @@
 from __future__ import annotations
 
 import math
+from typing import TYPE_CHECKING
+
+from print_models.solids import cone_between, cylinders_at
+
+if TYPE_CHECKING:
+    from build123d import Part
 
 NAME = "charybdis_trackball_mount"
+CAD_LIBRARY = "build123d"
 DESCRIPTION = "Charybdis Nano ball housing and PMW3610 mount with a direct lens-gap setting."
 PARAMETERS = {
     "ball_diameter_mm": 34.0,
@@ -64,6 +71,7 @@ COVER_THICKNESS_MM = 1.0
 COVER_SPACER_MM = 3.5
 COVER_SPACER_RADIUS_MM = 5.0
 COVER_CABLE_NOTCH_MM = (14.0, 12.0)
+CENTER = ((0.0, 0.0),)
 SCREW_LINE_DEGREES = math.degrees(math.atan2(7.37, 16.97))
 
 
@@ -76,7 +84,7 @@ def build(
     lens_adapter_thickness_mm: float = 4.1,
     lens_adapter_clearance_mm: float = 0.33,
     board_thickness_mm: float = 1.6,
-):
+) -> dict[str, Part]:
     """Build the housing and sensor parts around a ball centered on the origin."""
     ball_radius_mm = ball_diameter_mm / 2.0
     board_z_mm = -(ball_radius_mm + board_to_ball_gap_mm)
@@ -118,51 +126,41 @@ def contact_directions() -> tuple[tuple[float, float, float], ...]:
     )
 
 
-def _build_top_housing(ball_radius_mm: float):
-    import cadquery as cq
+def _build_top_housing(ball_radius_mm: float) -> Part:
+    from build123d import Sphere
 
     flange_bottom_mm, top_mm = HOUSING_FLANGE_Z_MM
-    flange = (
-        cq.Workplane("XY", origin=(0, 0, flange_bottom_mm))
-        .circle(HOUSING_FLANGE_RADIUS_MM)
-        .extrude(top_mm - flange_bottom_mm)
+    housing = cylinders_at(
+        CENTER, HOUSING_FLANGE_RADIUS_MM, flange_bottom_mm, top_mm - flange_bottom_mm
     )
-    band = (
-        cq.Workplane("XY", origin=(0, 0, HOUSING_BAND_BOTTOM_Z_MM))
-        .circle(HOUSING_BODY_RADIUS_MM)
-        .extrude(flange_bottom_mm - HOUSING_BAND_BOTTOM_Z_MM)
+    housing += cylinders_at(
+        CENTER,
+        HOUSING_BODY_RADIUS_MM,
+        HOUSING_BAND_BOTTOM_Z_MM,
+        flange_bottom_mm - HOUSING_BAND_BOTTOM_Z_MM,
     )
-    base = cq.Workplane("XY", origin=(0, 0, HOUSING_BOTTOM_Z_MM))
     height_mm = flange_bottom_mm - HOUSING_BOTTOM_Z_MM
-    posts = base.pushPoints(HOUSING_POSTS).circle(HOUSING_POST_RADIUS_MM).extrude(height_mm)
-    posts = posts.intersect(base.circle(HOUSING_BODY_RADIUS_MM).extrude(height_mm))
+    posts = cylinders_at(HOUSING_POSTS, HOUSING_POST_RADIUS_MM, HOUSING_BOTTOM_Z_MM, height_mm)
+    housing += posts & cylinders_at(CENTER, HOUSING_BODY_RADIUS_MM, HOUSING_BOTTOM_Z_MM, height_mm)
     opening_mm = ball_radius_mm + HOUSING_BALL_CLEARANCE_MM
-    ball_space = (
-        cq.Workplane("XY")
-        .sphere(opening_mm)
-        .union(cq.Workplane("XY", origin=(0, 0, -5.0)).circle(opening_mm).extrude(5.0))
+    housing -= Sphere(opening_mm) + cylinders_at(CENTER, opening_mm, -5.0, 5.0)
+    return housing - cylinders_at(
+        HOUSING_POSTS, BOARD_INSERT_RADIUS_MM, HOUSING_BOTTOM_Z_MM, HOUSING_INSERT_DEPTH_MM
     )
-    inserts = (
-        base.pushPoints(HOUSING_POSTS)
-        .circle(BOARD_INSERT_RADIUS_MM)
-        .extrude(HOUSING_INSERT_DEPTH_MM)
-    )
-    return flange.union(band).union(posts).cut(ball_space).cut(inserts)
 
 
-def _build_sensor_cover(board_back_z_mm: float):
-    import cadquery as cq
+def _build_sensor_cover(board_back_z_mm: float) -> Part:
+    from build123d import Pos
 
-    base = cq.Workplane("XY", origin=(0, 0, board_back_z_mm - COVER_SPACER_MM - COVER_THICKNESS_MM))
+    from print_models.gridfinity import block
+
     height_mm = COVER_THICKNESS_MM + COVER_SPACER_MM
-    spacers = base.pushPoints(BOARD_SCREWS).circle(COVER_SPACER_RADIUS_MM).extrude(height_mm)
-    cover = base.circle(COVER_RADIUS_MM).extrude(COVER_THICKNESS_MM).union(spacers)
-    cover = cover.intersect(base.circle(COVER_RADIUS_MM).extrude(height_mm))
-    notch_depth_mm, notch_width_mm = COVER_CABLE_NOTCH_MM
-    notch = base.center(COVER_RADIUS_MM, 0).rect(notch_depth_mm, notch_width_mm)
-    cover = cover.cut(notch.extrude(height_mm))
-    screws = base.pushPoints(BOARD_SCREWS).circle(HOUSING_SCREW_RADIUS_MM + 0.1)
-    return cover.cut(screws.extrude(height_mm))
+    bottom_mm = board_back_z_mm - height_mm
+    cover = cylinders_at(CENTER, COVER_RADIUS_MM, bottom_mm, COVER_THICKNESS_MM)
+    cover += cylinders_at(BOARD_SCREWS, COVER_SPACER_RADIUS_MM, bottom_mm, height_mm)
+    cover &= cylinders_at(CENTER, COVER_RADIUS_MM, bottom_mm, height_mm)
+    cover -= Pos(COVER_RADIUS_MM, 0.0, 0.0) * block(COVER_CABLE_NOTCH_MM, bottom_mm, height_mm)
+    return cover - cylinders_at(BOARD_SCREWS, HOUSING_SCREW_RADIUS_MM + 0.1, bottom_mm, height_mm)
 
 
 def _build_ring(
@@ -171,98 +169,85 @@ def _build_ring(
     bearing_fit_clearance_mm: float,
     board_z_mm: float,
     outer_radius_mm: float,
-):
-    import cadquery as cq
+) -> Part:
+    from build123d import Axis, Part, Pos, Sphere
+
+    from print_models.gridfinity import box_between
 
     ring_height_mm = RING_TOP_Z_MM - board_z_mm
     contact_z_mm = -ball_radius_mm * math.sin(math.radians(CONTACT_ELEVATION_DEGREES))
     pad_top_z_mm = contact_z_mm + bearing_diameter_mm
+    pad_height_mm = pad_top_z_mm - board_z_mm
 
-    base = cq.Workplane("XY", origin=(0, 0, board_z_mm))
-    ring = base.circle(outer_radius_mm).circle(RING_INNER_RADIUS_MM).extrude(ring_height_mm)
-    bosses = (
-        base.pushPoints(BOARD_SCREWS + HOUSING_SCREWS)
-        .circle(SCREW_BOSS_RADIUS_MM)
-        .extrude(ring_height_mm)
+    body = cylinders_at(CENTER, outer_radius_mm, board_z_mm, ring_height_mm)
+    body -= cylinders_at(CENTER, RING_INNER_RADIUS_MM, board_z_mm, ring_height_mm)
+    body += cylinders_at(
+        BOARD_SCREWS + HOUSING_SCREWS, SCREW_BOSS_RADIUS_MM, board_z_mm, ring_height_mm
     )
-    insert_bosses = (
-        base.pushPoints(BOARD_SCREWS)
-        .circle(SCREW_BOSS_RADIUS_MM)
-        .extrude(BOARD_BOSS_TOP_Z_MM - board_z_mm)
+    body += cylinders_at(
+        BOARD_SCREWS, SCREW_BOSS_RADIUS_MM, board_z_mm, BOARD_BOSS_TOP_Z_MM - board_z_mm
     )
-    pads = cq.Workplane("XY")
-    for azimuth in PAD_AZIMUTHS_DEGREES:
-        pads = pads.union(
-            base.center(outer_radius_mm / 2.0, 0)
-            .rect(outer_radius_mm, 2.0 * PAD_HALF_WIDTH_MM)
-            .extrude(pad_top_z_mm - board_z_mm)
-            .rotate((0, 0, 0), (0, 0, 1), azimuth)
-        )
-    pads = pads.cut(base.circle(RING_INNER_RADIUS_MM).extrude(pad_top_z_mm - board_z_mm))
+    pad = box_between(
+        (0.0, outer_radius_mm),
+        (-PAD_HALF_WIDTH_MM, PAD_HALF_WIDTH_MM),
+        (board_z_mm, pad_top_z_mm),
+    )
+    pads = Part() + [pad.rotate(Axis.Z, azimuth) for azimuth in PAD_AZIMUTHS_DEGREES]
+    body += pads - cylinders_at(CENTER, RING_INNER_RADIUS_MM, board_z_mm, pad_height_mm)
+    body &= cylinders_at(CENTER, outer_radius_mm, board_z_mm, pad_height_mm)
     # Keep half a millimeter around the ball so only the bearings touch it.
-    body = ring.union(bosses).union(insert_bosses).union(pads)
-    body = body.intersect(base.circle(outer_radius_mm).extrude(pad_top_z_mm - board_z_mm))
-    body = body.cut(cq.Workplane("XY").sphere(ball_radius_mm + 0.5))
+    body -= Sphere(ball_radius_mm + 0.5)
 
-    pocket_radius_mm = (bearing_diameter_mm + bearing_fit_clearance_mm) / 2.0
     bearing_center_mm = ball_radius_mm + bearing_diameter_mm / 2.0
-    # A small flat at the bottom keeps the exported mesh closed; a pointed pole leaves open edges.
-    pocket_floor_mm = -math.sqrt(pocket_radius_mm**2 - POCKET_FLAT_RADIUS_MM**2)
-    pocket_profile = (
-        cq.Workplane("XZ")
-        .moveTo(0, pocket_floor_mm)
-        .lineTo(POCKET_FLAT_RADIUS_MM, pocket_floor_mm)
-        .radiusArc((pocket_radius_mm, 0), -pocket_radius_mm)
-        .lineTo(pocket_radius_mm, bearing_diameter_mm)
-        .lineTo(0, bearing_diameter_mm)
-        .close()
+    pocket = Pos(0.0, 0.0, -bearing_center_mm) * _bearing_pocket(
+        (bearing_diameter_mm + bearing_fit_clearance_mm) / 2.0, bearing_diameter_mm
     )
-    pocket = pocket_profile.revolve(360, (0, 0, 0), (0, 1, 0))
+    pocket = pocket.rotate(Axis.Y, CONTACT_ELEVATION_DEGREES - 90.0)
     for azimuth in PAD_AZIMUTHS_DEGREES:
-        body = body.cut(
-            pocket.translate((0, 0, -bearing_center_mm))
-            .rotate((0, 0, 0), (0, 1, 0), -(90.0 - CONTACT_ELEVATION_DEGREES))
-            .rotate((0, 0, 0), (0, 0, 1), azimuth)
-        )
+        body -= pocket.rotate(Axis.Z, azimuth)
 
-    through_mm = pad_top_z_mm - board_z_mm
-    body = body.cut(
-        base.pushPoints(BOARD_SCREWS).circle(BOARD_INSERT_RADIUS_MM).extrude(through_mm)
-    )
+    body -= cylinders_at(BOARD_SCREWS, BOARD_INSERT_RADIUS_MM, board_z_mm, pad_height_mm)
+    body -= cylinders_at(HOUSING_SCREWS, HOUSING_SCREW_RADIUS_MM, board_z_mm, ring_height_mm)
     head_depth_mm = HOUSING_SCREW_HEAD_RADIUS_MM - HOUSING_SCREW_RADIUS_MM
-    for x_mm, y_mm in HOUSING_SCREWS:
-        hole = cq.Workplane("XY", origin=(x_mm, y_mm, board_z_mm))
-        body = body.cut(hole.circle(HOUSING_SCREW_RADIUS_MM).extrude(ring_height_mm))
-        body = body.cut(
-            hole.circle(HOUSING_SCREW_HEAD_RADIUS_MM)
-            .workplane(offset=head_depth_mm)
-            .circle(HOUSING_SCREW_RADIUS_MM)
-            .loft(combine=True)
-        )
-    return body
+    screw_head = cone_between(
+        (board_z_mm, HOUSING_SCREW_HEAD_RADIUS_MM),
+        (board_z_mm + head_depth_mm, HOUSING_SCREW_RADIUS_MM),
+    )
+    return body - [Pos(x_mm, y_mm, 0.0) * screw_head for x_mm, y_mm in HOUSING_SCREWS]
 
 
-def _build_lens_adapter(thickness_mm: float, clearance_mm: float):
-    import cadquery as cq
+def _bearing_pocket(radius_mm: float, depth_mm: float) -> Part:
+    """Build a round-bottomed pocket around a bearing centered on the origin, open toward +Z."""
+    from build123d import Axis, Edge, Face, Plane, Wire, revolve
 
-    adapter = cq.Workplane("XY").circle(RING_INNER_RADIUS_MM - clearance_mm).extrude(thickness_mm)
-    # Cut one screw at a time: neighboring reliefs overlap, which breaks a combined extrusion.
-    for x_mm, y_mm in BOARD_SCREWS + HOUSING_SCREWS:
-        adapter = adapter.cut(
-            cq.Workplane("XY", origin=(x_mm, y_mm, 0))
-            .circle(SCREW_BOSS_RADIUS_MM + clearance_mm)
-            .extrude(thickness_mm)
-        )
+    # A small flat at the bottom keeps the exported mesh closed; a pointed pole leaves open edges.
+    floor_mm = -math.sqrt(radius_mm**2 - POCKET_FLAT_RADIUS_MM**2)
+    middle = math.atan2(floor_mm, POCKET_FLAT_RADIUS_MM) / 2.0
+    flat_end = (POCKET_FLAT_RADIUS_MM, floor_mm)
+    corners = ((radius_mm, 0.0), (radius_mm, depth_mm), (0.0, depth_mm), (0.0, floor_mm), flat_end)
+    arc = Edge.make_three_point_arc(
+        flat_end, (radius_mm * math.cos(middle), radius_mm * math.sin(middle)), corners[0]
+    )
+    lines = [Edge.make_line(*ends) for ends in zip(corners, corners[1:], strict=False)]
+    return revolve(Plane.XZ * Face(Wire([arc, *lines])), Axis.Z)
+
+
+def _build_lens_adapter(thickness_mm: float, clearance_mm: float) -> Part:
+    from build123d import Axis, Pos
+
+    from print_models.gridfinity import block
+
+    adapter = cylinders_at(CENTER, RING_INNER_RADIUS_MM - clearance_mm, 0.0, thickness_mm)
+    adapter -= cylinders_at(
+        BOARD_SCREWS + HOUSING_SCREWS, SCREW_BOSS_RADIUS_MM + clearance_mm, 0.0, thickness_mm
+    )
     bottom_mm = 0.0
     for length_mm, width_mm, height_mm in LENS_WINDOW_STEPS:
         step_mm = thickness_mm - bottom_mm if height_mm is None else height_mm
-        window = (
-            cq.Workplane("XY", origin=(0, LENS_WINDOW_OFFSET_MM, bottom_mm))
-            .rect(width_mm, length_mm)
-            .extrude(step_mm)
-            .rotate((0, 0, 0), (0, 0, 1), SCREW_LINE_DEGREES)
+        window = Pos(0.0, LENS_WINDOW_OFFSET_MM, 0.0) * block(
+            (width_mm, length_mm), bottom_mm, step_mm
         )
-        adapter = adapter.cut(window)
+        adapter -= window.rotate(Axis.Z, SCREW_LINE_DEGREES)
         bottom_mm += step_mm
     return adapter
 

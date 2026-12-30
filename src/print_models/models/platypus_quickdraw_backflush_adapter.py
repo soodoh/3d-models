@@ -3,10 +3,16 @@
 from __future__ import annotations
 
 import math
+from typing import TYPE_CHECKING
 
 from print_models.helical_thread import twisted_thread
+from print_models.solids import cone_between, cylinders_at
+
+if TYPE_CHECKING:
+    from build123d import Part
 
 NAME = "platypus_quickdraw_backflush_adapter"
+CAD_LIBRARY = "build123d"
 DESCRIPTION = "Standard 28 mm female bottle socket to female QuickDraw clean-output adapter."
 PARAMETERS = {
     "body_outer_diameter_mm": 38.0,
@@ -57,9 +63,9 @@ def build(
     filter_thread_pitch_mm: float = 1.5,
     filter_thread_length_mm: float = 6.5,
     filter_fit_adjustment_mm: float = 0.0,
-):
+) -> Part:
     """Build the support-free female-to-female backflush adapter."""
-    import cadquery as cq
+    from build123d import Axis, Pos, chamfer
 
     bottle_minor_diameter_mm = bottle_thread_minor_diameter_mm + bottle_fit_adjustment_mm
     bottle_major_diameter_mm = bottle_thread_major_diameter_mm + bottle_fit_adjustment_mm
@@ -84,74 +90,56 @@ def build(
         filter_lead_in_mm=filter_lead_in_mm,
     )
 
-    body = (
-        cq.Workplane("XY")
-        .circle(body_outer_diameter_mm / 2.0)
-        .extrude(body_height_mm)
-        .edges("<Z")
-        .chamfer(OUTER_EDGE_CHAMFER_MM)
-    )
+    body = cylinders_at([(0.0, 0.0)], body_outer_diameter_mm / 2.0, 0.0, body_height_mm)
+    body = chamfer(body.edges().sort_by(Axis.Z)[0], OUTER_EDGE_CHAMFER_MM)
 
-    bottle_thread_cutter = twisted_thread(
-        cq,
+    bottle_minor_radius_mm = bottle_minor_diameter_mm / 2.0
+    bottle_major_radius_mm = bottle_major_diameter_mm / 2.0
+    filter_minor_radius_mm = filter_minor_diameter_mm / 2.0
+    filter_major_radius_mm = filter_major_diameter_mm / 2.0
+    filter_entry_start_mm = body_height_mm - FILTER_ENTRY_CHAMFER_MM
+
+    bottle_thread = twisted_thread(
         pitch_mm=bottle_thread_pitch_mm,
-        root_radius_mm=bottle_minor_diameter_mm / 2.0,
-        major_radius_mm=bottle_major_diameter_mm / 2.0,
+        root_radius_mm=bottle_minor_radius_mm,
+        major_radius_mm=bottle_major_radius_mm,
         crest_half_degrees=BOTTLE_THREAD_CREST_HALF_DEGREES,
         height_mm=bottle_thread_length_mm,
         profile_samples=THREAD_PROFILE_SAMPLES,
         section_degrees=THREAD_SECTION_DEGREES,
     )
-    bottle_entry = (
-        cq.Workplane("XY")
-        .circle(bottle_major_diameter_mm / 2.0 + BOTTLE_ENTRY_CHAMFER_MM)
-        .workplane(offset=BOTTLE_ENTRY_CHAMFER_MM)
-        .circle(bottle_major_diameter_mm / 2.0)
-        .loft(combine=True)
+    bottle_entry = cone_between(
+        (0.0, bottle_major_radius_mm + BOTTLE_ENTRY_CHAMFER_MM),
+        (BOTTLE_ENTRY_CHAMFER_MM, bottle_major_radius_mm),
     )
-    transition = (
-        cq.Workplane("XY", origin=(0.0, 0.0, bottle_thread_length_mm))
-        .circle(bottle_minor_diameter_mm / 2.0)
-        .workplane(offset=transition_height_mm)
-        .circle(filter_minor_diameter_mm / 2.0)
-        .loft(combine=True)
+    transition = cone_between(
+        (bottle_thread_length_mm, bottle_minor_radius_mm),
+        (filter_thread_start_mm, filter_minor_radius_mm),
     )
-
-    filter_thread_cutter = twisted_thread(
-        cq,
+    filter_thread = Pos(0.0, 0.0, filter_thread_start_mm) * twisted_thread(
         pitch_mm=filter_thread_pitch_mm,
-        root_radius_mm=filter_minor_diameter_mm / 2.0,
-        major_radius_mm=filter_major_diameter_mm / 2.0,
+        root_radius_mm=filter_minor_radius_mm,
+        major_radius_mm=filter_major_radius_mm,
         crest_half_degrees=FILTER_THREAD_CREST_HALF_DEGREES,
         height_mm=filter_thread_length_mm,
         profile_samples=THREAD_PROFILE_SAMPLES,
         section_degrees=THREAD_SECTION_DEGREES,
-    ).translate((0.0, 0.0, filter_thread_start_mm))
-    filter_lead_in_start_mm = body_height_mm - filter_lead_in_mm
-    filter_lead_in = (
-        cq.Workplane("XY", origin=(0.0, 0.0, filter_lead_in_start_mm))
-        .circle(filter_major_diameter_mm / 2.0)
-        .extrude(filter_lead_in_mm - FILTER_ENTRY_CHAMFER_MM)
     )
-    filter_entry = (
-        cq.Workplane(
-            "XY",
-            origin=(0.0, 0.0, body_height_mm - FILTER_ENTRY_CHAMFER_MM),
-        )
-        .circle(filter_major_diameter_mm / 2.0)
-        .workplane(offset=FILTER_ENTRY_CHAMFER_MM)
-        .circle(filter_major_diameter_mm / 2.0 + FILTER_ENTRY_CHAMFER_MM)
-        .loft(combine=True)
+    filter_lead_in = cone_between(
+        (body_height_mm - filter_lead_in_mm, filter_major_radius_mm),
+        (filter_entry_start_mm, filter_major_radius_mm),
+    )
+    filter_entry = cone_between(
+        (filter_entry_start_mm, filter_major_radius_mm),
+        (body_height_mm, filter_major_radius_mm + FILTER_ENTRY_CHAMFER_MM),
     )
 
-    cavity = (
-        bottle_thread_cutter.union(bottle_entry)
-        .union(transition)
-        .union(filter_thread_cutter)
-        .union(filter_lead_in)
-        .union(filter_entry)
-    )
-    return body.cut(cavity).clean()
+    cavity = bottle_thread + bottle_entry
+    cavity += transition
+    cavity += filter_thread
+    cavity += filter_lead_in
+    cavity += filter_entry
+    return body - cavity
 
 
 def _validate_dimensions(

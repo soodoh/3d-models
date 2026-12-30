@@ -7,6 +7,7 @@ from math import cos, pi, sin
 from typing import TYPE_CHECKING
 
 from print_models.models.gridfinity_box import _split_rendered_part
+from print_models.solids import loft_polygons
 
 if TYPE_CHECKING:
     from build123d import Part
@@ -1080,18 +1081,7 @@ def _build_profiled_knife_slot(
         sections.append(
             ((x_min, y, bottom_z), (x_max, y, bottom_z), (x_max, y, top_z), (x_min, y, top_z))
         )
-    return _loft_polygons(sections, ruled=True)
-
-
-def _loft_polygons(
-    sections: Sequence[Sequence[tuple[float, float, float]]], *, ruled: bool = False
-) -> Part:
-    """Loft through closed outlines that all have the same number of points."""
-    from build123d import Part, Solid, Wire
-
-    return Part() + Solid.loft(
-        [Wire.make_polygon(section, close=True) for section in sections], ruled=ruled
-    )
+    return loft_polygons(sections, ruled=True)
 
 
 def _render_empty_module(
@@ -1252,7 +1242,7 @@ def _build_utensil_cutter(
         clearance_mm=fit_clearance_mm + lead_in_mm,
         handle_extension_mm=handle_extension_mm,
     )
-    profile_lead_in = _loft_polygons(
+    profile_lead_in = loft_polygons(
         [
             [(center_x + x, center_y + y, z) for x, y in outline]
             for outline, z in ((lower_outline, lead_start_z), (upper_outline, top_z))
