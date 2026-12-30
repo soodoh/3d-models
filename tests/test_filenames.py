@@ -143,10 +143,7 @@ class PreviewFilenameTests(unittest.TestCase):
                 height=100,
                 hide_hidden=False,
             )
-            with (
-                patch.object(preview, "shape_from_exportable", return_value=object()),
-                patch.object(preview.exporters, "getSVG", return_value="<svg />"),
-            ):
+            with patch.object(preview, "draw_svg", return_value="<svg />"):
                 preview.write_previews({"model_" * 40: object()}, args)
 
             filenames = [path.name for path in output_directory.iterdir()]

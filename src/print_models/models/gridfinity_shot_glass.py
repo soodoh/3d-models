@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from print_models.models.gridfinity_box import FractionalDividerGridfinityBox
-
 NAME = "gridfinity_shot_glass"
+CAD_LIBRARY = "build123d"
 DESCRIPTION = "Upright straight-sided shot-glass holder for a compact 2x2 Gridfinity footprint."
 PARAMETERS = {
     "unit_width": 2,
@@ -24,10 +23,8 @@ PRINT_NOTES = (
     "clearance is applied radially only."
 )
 
-GRIDFINITY_HEIGHT_UNIT_MM = 7.0
 MINIMUM_CAVITY_FLOOR_MM = 2.0
 MINIMUM_DECK_RING_MM = 2.0
-BOOLEAN_OVERLAP_MM = 0.1
 
 
 def build(
@@ -42,8 +39,13 @@ def build(
     wall_thickness_mm: float = 1.0,
 ):
     """Build a filled Gridfinity holder with one centered upright shot-glass socket."""
-    import cadquery as cq
-    from cqgridfinity import GR_BASE_HEIGHT, GR_FLOOR
+    from print_models.gridfinity import (
+        BIN_CLEARANCE_MM,
+        BIN_FLOOR_Z,
+        GRID_MM,
+        HEIGHT_UNIT_MM,
+        gridfinity_deck,
+    )
 
     _validate_parameters(
         unit_width=unit_width,
@@ -57,30 +59,15 @@ def build(
         wall_thickness_mm=wall_thickness_mm,
     )
 
-    box = FractionalDividerGridfinityBox(
-        unit_width=unit_width,
-        unit_depth=unit_depth,
-        unit_height=unit_height,
-        horizontal_specs=(),
-        vertical_specs=(),
-        wall_thickness_mm=wall_thickness_mm,
-        divider_thickness_mm=1.2,
-        scoops=False,
-        lip_enabled=True,
-    ).render()
-    bounding_box = box.val().BoundingBox()
-    floor_top_z = GR_BASE_HEIGHT + GR_FLOOR
-    deck_top_z = unit_height * GRIDFINITY_HEIGHT_UNIT_MM
+    deck_top_z = unit_height * HEIGHT_UNIT_MM
     cavity_bottom_z = deck_top_z - pocket_depth_mm
 
-    if cavity_bottom_z - floor_top_z < MINIMUM_CAVITY_FLOOR_MM:
+    if cavity_bottom_z - BIN_FLOOR_Z < MINIMUM_CAVITY_FLOOR_MM:
         raise ValueError(
             "unit_height is too short for pocket_depth_mm while preserving a "
             f"{MINIMUM_CAVITY_FLOOR_MM:g} mm cavity floor."
         )
 
-    inner_width = bounding_box.xlen - 2.0 * wall_thickness_mm
-    inner_depth = bounding_box.ylen - 2.0 * wall_thickness_mm
     opening_diameter = 2.0 * (
         _shot_glass_radius_at_height(
             pocket_depth_mm,
@@ -90,20 +77,15 @@ def build(
         )
         + fit_clearance_mm
     )
-    minimum_inner_span = min(inner_width, inner_depth)
+    minimum_inner_span = (
+        min(unit_width, unit_depth) * GRID_MM - BIN_CLEARANCE_MM - 2.0 * wall_thickness_mm
+    )
     if opening_diameter + 2.0 * MINIMUM_DECK_RING_MM > minimum_inner_span:
         raise ValueError(
             f"The {opening_diameter:g} mm pocket opening does not leave a "
             f"{MINIMUM_DECK_RING_MM:g} mm deck ring in the selected Gridfinity footprint."
         )
 
-    fill_bottom_z = floor_top_z - BOOLEAN_OVERLAP_MM
-    fill_height = deck_top_z - fill_bottom_z
-    insert_fill = (
-        cq.Workplane("XY")
-        .box(inner_width, inner_depth, fill_height)
-        .translate((0.0, 0.0, fill_bottom_z + fill_height / 2.0))
-    )
     cutter = _build_shot_glass_cutter(
         glass_bottom_z=cavity_bottom_z,
         glass_height_mm=glass_height_mm,
@@ -111,7 +93,7 @@ def build(
         top_diameter_mm=top_diameter_mm,
         fit_clearance_mm=fit_clearance_mm,
     )
-    return box.union(insert_fill).cut(cutter).clean()
+    return gridfinity_deck(unit_width, unit_depth, unit_height, wall=wall_thickness_mm) - cutter
 
 
 def _build_shot_glass_cutter(
@@ -123,20 +105,19 @@ def _build_shot_glass_cutter(
     fit_clearance_mm: float,
 ):
     """Build a flat-bottomed frustum cutter with radial-only fit clearance."""
-    import cadquery as cq
+    from build123d import Axis, Polyline, make_face, revolve
 
     bottom_radius = bottom_diameter_mm / 2.0 + fit_clearance_mm
     top_radius = top_diameter_mm / 2.0 + fit_clearance_mm
     glass_top_z = glass_bottom_z + glass_height_mm
-    profile = (
-        cq.Workplane("XZ")
-        .moveTo(0.0, glass_bottom_z)
-        .lineTo(bottom_radius, glass_bottom_z)
-        .lineTo(top_radius, glass_top_z)
-        .lineTo(0.0, glass_top_z)
-        .close()
+    outline = Polyline(
+        (0.0, 0.0, glass_bottom_z),
+        (bottom_radius, 0.0, glass_bottom_z),
+        (top_radius, 0.0, glass_top_z),
+        (0.0, 0.0, glass_top_z),
+        close=True,
     )
-    return profile.revolve(360.0, (0.0, 0.0), (0.0, 1.0))
+    return revolve(make_face(outline), Axis.Z)
 
 
 def _shot_glass_radius_at_height(

@@ -123,20 +123,20 @@ def main() -> None:
     parser.add_argument("--stl-dir", type=Path, help="Also export every part as STL here.")
     args = parser.parse_args()
 
-    cases = select_cases(args.models)
     measured: dict[str, Any] = {}
-    # Spawned workers keep each CAD kernel isolated and behave the same on every platform.
-    with ProcessPoolExecutor(args.jobs, mp_context=get_context("spawn")) as pool:
-        futures = {pool.submit(measure_case, case, args.stl_dir): case for case in cases}
-        for future in as_completed(futures):
-            name = "/".join(futures[future])
-            try:
-                measured[name], seconds = future.result()
-            except Exception:
-                pool.shutdown(wait=False, cancel_futures=True)
-                print(f"Could not build {name}", file=sys.stderr)
-                raise
-            print(f"built {name} in {seconds:.1f}s", flush=True)
+    for cases in select_cases(args.models):
+        # The CAD libraries crash when they share a process, so each gets its own workers.
+        with ProcessPoolExecutor(args.jobs, mp_context=get_context("spawn")) as pool:
+            futures = {pool.submit(measure_case, case, args.stl_dir): case for case in cases}
+            for future in as_completed(futures):
+                name = "/".join(futures[future])
+                try:
+                    measured[name], seconds = future.result()
+                except Exception:
+                    pool.shutdown(wait=False, cancel_futures=True)
+                    print(f"Could not build {name}", file=sys.stderr)
+                    raise
+                print(f"built {name} in {seconds:.1f}s", flush=True)
 
     stored = json.loads(BASELINE_PATH.read_text()) if BASELINE_PATH.exists() else {}
     if args.action == "record":
@@ -157,17 +157,18 @@ def main() -> None:
     print(f"All {len(measured)} cases match the baseline")
 
 
-def select_cases(models: list[str]) -> list[Case]:
-    from print_models.catalog import load_models
+def select_cases(models: list[str]) -> list[list[Case]]:
+    """List the cases to build, grouped by the CAD library their models use."""
+    from print_models.catalog import group_by_library, load_models
 
     registered = load_models()
     unknown = (set(models) | set(VARIANTS)) - set(registered)
     if unknown:
         raise SystemExit(f"Unknown models: {', '.join(sorted(unknown))}")
+    selected = {name: registered[name] for name in (models or registered)}
     return [
-        (name, variant)
-        for name in (models or registered)
-        for variant in ("default", *VARIANTS.get(name, {}))
+        [(name, variant) for name in names for variant in ("default", *VARIANTS.get(name, {}))]
+        for names in group_by_library(selected).values()
     ]
 
 
@@ -175,6 +176,7 @@ def measure_case(case: Case, stl_dir: Path | None) -> tuple[dict[str, Any], floa
     """Build one case and return the measurements of each part plus the build time."""
     from print_models.catalog import load_models
     from print_models.cli import normalize_exportables
+    from print_models.shapes import export_shape
 
     name, variant = case
     module = load_models()[name]
@@ -190,24 +192,20 @@ def measure_case(case: Case, stl_dir: Path | None) -> tuple[dict[str, Any], floa
         target = stl_dir / name / variant
         target.mkdir(parents=True, exist_ok=True)
         for part_name, part in parts.items():
-            part.export(str(target / f"{part_name}.stl"))
+            export_shape(part, target / f"{part_name}.stl")
     return measurements, seconds
 
 
 def measure(part: Any) -> dict[str, Any]:
-    import cadquery as cq
+    from print_models.shapes import measure_shape
 
-    shape = cq.Compound.makeCompound(part.vals()) if isinstance(part, cq.Workplane) else part
-    box = shape.BoundingBox()
-    center = shape.Center()
     return {
-        "valid": shape.isValid(),
-        "solids": len(shape.Solids()),
-        "volume": round(shape.Volume(), 6),
-        "area": round(shape.Area(), 6),
-        "minimum": [round(value, 6) for value in (box.xmin, box.ymin, box.zmin)],
-        "maximum": [round(value, 6) for value in (box.xmax, box.ymax, box.zmax)],
-        "center": [round(value, 6) for value in center.toTuple()],
+        key: [round(number, 6) for number in value]
+        if isinstance(value, tuple)
+        else round(value, 6)
+        if isinstance(value, float)
+        else value
+        for key, value in vars(measure_shape(part)).items()
     }
 
 
