@@ -2,7 +2,7 @@
 
 ## Repository purpose
 
-This repository builds parametric, 3D-printable models with Python 3.12, CadQuery, and build123d. New and ported models use build123d. Keep model source editable and deterministic; dimensions are in millimeters unless explicitly documented otherwise.
+This repository builds parametric, 3D-printable models with Python 3.12 and build123d. Keep model source editable and deterministic; dimensions are in millimeters unless explicitly documented otherwise.
 
 ## Setup and common commands
 
@@ -17,7 +17,6 @@ MODEL=gridfinity_shims
 .venv/bin/python preview.py "$MODEL" --no-preview
 .venv/bin/python preview.py "$MODEL" --views isometric,top,front,right
 .venv/bin/python -m unittest discover -s tests
-.venv/bin/python -m unittest discover -s tests_build123d
 .venv/bin/python scripts/geometry_baseline.py check
 .venv/bin/python -m ruff check .
 .venv/bin/python -m ruff format --check .
@@ -53,9 +52,10 @@ MODEL=gridfinity_shims
 - `preview.py`: geometry inspection, preview rendering, and export helper.
 - `src/print_models/gridfinity.py`: Gridfinity bins, filled decks, and baseplates in build123d.
 - `src/print_models/dxf.py`: extrudes DXF logos, including nested holes and islands.
-- `src/print_models/shapes.py`: measuring, exporting, and drawing results from either CAD library.
+- `src/print_models/shapes.py`: measuring, exporting, and drawing results.
+- `src/print_models/solids.py`: lofts, cones, and sets of cylinders shared by models.
+- `src/print_models/dovetail.py`, `src/print_models/helical_thread.py`: sliding dovetail panels and printable threads.
 - `tests/`: `unittest` tests, including geometry-policy coverage.
-- `tests_build123d/`: tests for build123d code, run as a separate process.
 - `docs/stl_validation.md`: baseline-mesh comparison procedure.
 - `scripts/geometry_baseline.py`: checks each model's measurements against `tests/geometry_baselines.json`.
 - `scripts/validate_stl_match.py`: lightweight bidirectional STL comparison tool.
@@ -65,24 +65,13 @@ MODEL=gridfinity_shims
 
 - Follow the structure of an existing module in `src/print_models/models/`.
 - Define `NAME`, `DESCRIPTION`, `PARAMETERS`, optional `PRINT_NOTES`, and a `build()` function.
-- Set `CAD_LIBRARY = "build123d"` in build123d models. Models without it are treated as CadQuery.
+- Import CAD libraries and `print_models.gridfinity` inside functions, so listing models stays fast.
 - Return one shape or a mapping of stable part names to shapes.
 - Register new modules in `MODEL_MODULES` in `src/print_models/catalog.py`.
 - Keep dimensions parameterized and printable. Validate invalid, empty, negative, and geometry-breaking parameter combinations early with clear errors.
 - Prefer shared helpers and existing model patterns over parallel implementations.
 - Use fillets or chamfers where they improve printing, while preserving intended fit and tolerances.
-- Build geometry parametrically. Never import an STL reference mesh into CadQuery as implementation geometry; downloaded meshes are validation baselines only.
-
-## build123d and CadQuery
-
-The repository is moving from CadQuery to build123d. Their CAD kernels crash Python when both run in one process, in either import order.
-
-- Use only one of the two libraries in a model, and never import `print_models.gridfinity` from a CadQuery model or from `tests/`.
-- Import CAD libraries and `print_models.gridfinity` inside functions, because the catalog loads every model module in one process.
-- Code that builds several models must give each library its own process, using `group_by_library` from `catalog.py`.
-- When porting a model, move its tests to `tests_build123d/` and match its existing geometry baseline without re-recording it.
-- Put tests for build123d code in `tests_build123d/` and run that directory on its own.
-- Compare results between the libraries through recorded measurements or exported STL files.
+- Build geometry parametrically. Never import an STL reference mesh as implementation geometry; downloaded meshes are validation baselines only.
 
 ## Code conventions
 
@@ -97,7 +86,7 @@ The repository is moving from CadQuery to build123d. Their CAD kernels crash Pyt
 - Match validation effort to the change scope; generating an artifact is not itself a source-code change.
 - **Export-only request:** when the task only exports an existing model and makes no relevant source, dependency, or environment changes, run the explicit STL export and inspect the output directory. Do not run tests, geometry inspection, preview rendering, or baseline-mesh comparison unless the user requests them.
 - **Existing code with new parameters:** export the requested STL. Use geometry inspection or a preview only for novel or edge-case parameter combinations where dimensions or printability need a sanity check; do not run the full test suite.
-- **Model-specific Python change:** run the corresponding focused test module. Inspect representative geometry, render relevant orthographic/isometric previews, and export the final STL in one `preview.py` invocation when possible so CadQuery builds the model only once:
+- **Model-specific Python change:** run the corresponding focused test module. Inspect representative geometry, render relevant orthographic/isometric previews, and export the final STL in one `preview.py` invocation when possible so the model is built only once:
 
 ```bash
 .venv/bin/python -m unittest tests.test_gridfinity_box

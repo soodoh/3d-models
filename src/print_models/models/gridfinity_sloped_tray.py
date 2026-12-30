@@ -9,7 +9,6 @@ if TYPE_CHECKING:
     from build123d import Part
 
 NAME = "gridfinity_sloped_tray"
-CAD_LIBRARY = "build123d"
 DESCRIPTION = (
     "Parametrically wide, 3U-deep Gridfinity tray with a solid-backed sloped surface and a "
     "bottom cradle wall."

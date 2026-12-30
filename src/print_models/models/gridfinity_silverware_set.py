@@ -13,7 +13,6 @@ if TYPE_CHECKING:
     from build123d import Part
 
 NAME = "gridfinity_silverware_set"
-CAD_LIBRARY = "build123d"
 DESCRIPTION = (
     "Split fitted lipless Gridfinity modules for eight Cambridge Beacon salad forks, dinner forks, "
     "teaspoons, dinner spoons, dinner knives, and full-profile steak knives."

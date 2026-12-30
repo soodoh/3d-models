@@ -5,7 +5,6 @@ from __future__ import annotations
 import math
 
 NAME = "gridfinity_oxo_angled_jigger"
-CAD_LIBRARY = "build123d"
 DESCRIPTION = (
     "Upright 2x2 Gridfinity cradle for an OXO SteeL angled measuring jigger with "
     "photo-smoothed, scan-informed nested frustums and an angled transition."

@@ -13,7 +13,6 @@ if TYPE_CHECKING:
     from build123d import Face, Part
 
 NAME = "ratchet_toothpaste_tube_squeezer"
-CAD_LIBRARY = "build123d"
 DESCRIPTION = (
     "Five-part upgraded ratcheting toothpaste tube squeezer with adjustable tube width "
     "and slot gap."

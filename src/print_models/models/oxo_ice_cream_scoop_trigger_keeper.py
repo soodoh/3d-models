@@ -9,7 +9,6 @@ if TYPE_CHECKING:
     from build123d import Part
 
 NAME = "oxo_ice_cream_scoop_trigger_keeper"
-CAD_LIBRARY = "build123d"
 DESCRIPTION = (
     "PETG peg-lock clip for holding the OXO Classic Swipe ice-cream scoop trigger closed "
     "through an existing gear slot."

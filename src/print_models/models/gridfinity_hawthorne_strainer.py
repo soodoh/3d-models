@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 NAME = "gridfinity_hawthorne_strainer"
-CAD_LIBRARY = "build123d"
 DESCRIPTION = (
     "Spring-side-down 3x4 Gridfinity cradle with a photo-traced Hawthorne-strainer "
     "silhouette, deep spring well, and shallow handle track."

@@ -124,19 +124,18 @@ def main() -> None:
     args = parser.parse_args()
 
     measured: dict[str, Any] = {}
-    for cases in select_cases(args.models):
-        # The CAD libraries crash when they share a process, so each gets its own workers.
-        with ProcessPoolExecutor(args.jobs, mp_context=get_context("spawn")) as pool:
-            futures = {pool.submit(measure_case, case, args.stl_dir): case for case in cases}
-            for future in as_completed(futures):
-                name = "/".join(futures[future])
-                try:
-                    measured[name], seconds = future.result()
-                except Exception:
-                    pool.shutdown(wait=False, cancel_futures=True)
-                    print(f"Could not build {name}", file=sys.stderr)
-                    raise
-                print(f"built {name} in {seconds:.1f}s", flush=True)
+    cases = select_cases(args.models)
+    with ProcessPoolExecutor(args.jobs, mp_context=get_context("spawn")) as pool:
+        futures = {pool.submit(measure_case, case, args.stl_dir): case for case in cases}
+        for future in as_completed(futures):
+            name = "/".join(futures[future])
+            try:
+                measured[name], seconds = future.result()
+            except Exception:
+                pool.shutdown(wait=False, cancel_futures=True)
+                print(f"Could not build {name}", file=sys.stderr)
+                raise
+            print(f"built {name} in {seconds:.1f}s", flush=True)
 
     stored = json.loads(BASELINE_PATH.read_text()) if BASELINE_PATH.exists() else {}
     if args.action == "record":
@@ -157,18 +156,18 @@ def main() -> None:
     print(f"All {len(measured)} cases match the baseline")
 
 
-def select_cases(models: list[str]) -> list[list[Case]]:
-    """List the cases to build, grouped by the CAD library their models use."""
-    from print_models.catalog import group_by_library, load_models
+def select_cases(models: list[str]) -> list[Case]:
+    """List the cases to build."""
+    from print_models.catalog import load_models
 
     registered = load_models()
     unknown = (set(models) | set(VARIANTS)) - set(registered)
     if unknown:
         raise SystemExit(f"Unknown models: {', '.join(sorted(unknown))}")
-    selected = {name: registered[name] for name in (models or registered)}
     return [
-        [(name, variant) for name in names for variant in ("default", *VARIANTS.get(name, {}))]
-        for names in group_by_library(selected).values()
+        (name, variant)
+        for name in (models or registered)
+        for variant in ("default", *VARIANTS.get(name, {}))
     ]
 
 

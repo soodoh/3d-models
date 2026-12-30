@@ -11,7 +11,6 @@ from print_models.models._side_laid_profile import (
 )
 
 NAME = "gridfinity_small_snifter"
-CAD_LIBRARY = "build123d"
 DESCRIPTION = "Side-laid small-snifter shot-glass cradle for a compact 3x2 Gridfinity footprint."
 PARAMETERS = {
     "unit_width": 3,

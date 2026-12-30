@@ -12,7 +12,6 @@ if TYPE_CHECKING:
     from print_models.gridfinity import Divider, Range
 
 NAME = "gridfinity_box"
-CAD_LIBRARY = "build123d"
 DESCRIPTION = (
     "Gridfinity storage box with a stacking lip or optional matching dovetail lid, solid "
     "filled or hollow interior, no-hole bottom, customizable lid text, fractional dividers, "

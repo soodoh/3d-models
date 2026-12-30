@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compare a generated STL against a source STL baseline.
 
-This intentionally does not import the source STL into CadQuery; it only uses the STL as a
+This intentionally does not import the source STL into build123d; it only uses the STL as a
 validation oracle after the generated model has been exported.
 """
 

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 NAME = "gridfinity_shot_glass"
-CAD_LIBRARY = "build123d"
 DESCRIPTION = "Upright straight-sided shot-glass holder for a compact 2x2 Gridfinity footprint."
 PARAMETERS = {
     "unit_width": 2,

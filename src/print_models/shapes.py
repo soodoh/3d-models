@@ -1,16 +1,14 @@
-"""Measure, export, and draw model results from either CAD library.
-
-CadQuery and build123d crash Python when both run in one process, so nothing here imports a library
-that the given shape does not already use.
-"""
+"""Measure, export, and draw model results."""
 
 from __future__ import annotations
 
-import sys
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from build123d import Edge, Shape
 
 STL_TOLERANCE_MM = 0.1
 STL_ANGULAR_TOLERANCE = 0.1
@@ -33,53 +31,23 @@ class ShapeMeasurements:
     center: Vector3
 
 
-def is_build123d(shape: Any) -> bool:
-    library = sys.modules.get("build123d")
-    return library is not None and isinstance(shape, library.Shape)
+def measure_shape(shape: Shape) -> ShapeMeasurements:
+    from build123d import CenterOf
 
-
-def measure_shape(shape: Any) -> ShapeMeasurements:
-    if is_build123d(shape):
-        from build123d import CenterOf
-
-        box = shape.bounding_box()
-        return ShapeMeasurements(
-            valid=shape.is_valid,
-            solids=len(shape.solids()),
-            volume=shape.volume,
-            area=shape.area,
-            minimum=tuple(box.min),
-            maximum=tuple(box.max),
-            center=tuple(shape.center(CenterOf.MASS)),
-        )
-
-    import cadquery as cq
-
-    if isinstance(shape, cq.Workplane):
-        shape = cq.Compound.makeCompound(shape.vals())
-    box = shape.BoundingBox()
+    box = shape.bounding_box()
     return ShapeMeasurements(
-        valid=shape.isValid(),
-        solids=len(shape.Solids()),
-        volume=shape.Volume(),
-        area=shape.Area(),
-        minimum=(box.xmin, box.ymin, box.zmin),
-        maximum=(box.xmax, box.ymax, box.zmax),
-        center=shape.Center().toTuple(),
+        valid=shape.is_valid,
+        solids=len(shape.solids()),
+        volume=shape.volume,
+        area=shape.area,
+        minimum=tuple(box.min),
+        maximum=tuple(box.max),
+        center=tuple(shape.center(CenterOf.MASS)),
     )
 
 
-def export_shape(shape: Any, path: Path) -> None:
+def export_shape(shape: Shape, path: Path) -> None:
     """Write a shape in the format named by the path's extension."""
-    if not is_build123d(shape):
-        if hasattr(shape, "export"):
-            shape.export(str(path))
-            return
-        from cadquery import exporters
-
-        exporters.export(shape, str(path))
-        return
-
     from build123d import Mesher, export_step, export_stl
 
     file_format = path.suffix.lower()
@@ -98,38 +66,15 @@ def export_shape(shape: Any, path: Path) -> None:
 
 
 def draw_svg(
-    shape: Any,
+    shape: Shape,
     *,
     width: int = 800,
     height: int = 600,
     margin: int = 30,
     direction: Vector3 = (-1.75, 1.1, 5.0),
-    show_axes: bool = False,
     show_hidden: bool = True,
 ) -> str:
     """Draw a shape as line art, looking at it from ``direction``."""
-    if is_build123d(shape):
-        return _draw_build123d_svg(shape, width, height, margin, direction, show_hidden)
-
-    from cadquery import exporters
-
-    return exporters.getSVG(
-        shape.val() if hasattr(shape, "val") else shape,
-        {
-            "width": width,
-            "height": height,
-            "marginLeft": margin,
-            "marginTop": margin,
-            "projectionDir": direction,
-            "showAxes": show_axes,
-            "showHidden": show_hidden,
-        },
-    )
-
-
-def _draw_build123d_svg(
-    shape: Any, width: int, height: int, margin: int, direction: Vector3, show_hidden: bool
-) -> str:
     box = shape.bounding_box()
     center = box.center()
     distance = 10.0 * box.diagonal
@@ -159,7 +104,7 @@ def _draw_build123d_svg(
 """
 
 
-def _edge_points(edge: Any) -> list[tuple[float, float]]:
+def _edge_points(edge: Edge) -> list[tuple[float, float]]:
     from build123d import GeomType
 
     segments = 1 if edge.geom_type == GeomType.LINE else SVG_CURVE_SEGMENTS

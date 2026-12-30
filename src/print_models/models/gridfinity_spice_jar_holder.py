@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 NAME = "gridfinity_spice_jar_holder"
-CAD_LIBRARY = "build123d"
 DESCRIPTION = (
     "Two-socket Gridfinity holder for 53 mm rounded-square spice jars, with modular spacing."
 )

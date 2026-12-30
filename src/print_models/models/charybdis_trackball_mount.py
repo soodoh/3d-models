@@ -11,7 +11,6 @@ if TYPE_CHECKING:
     from build123d import Part
 
 NAME = "charybdis_trackball_mount"
-CAD_LIBRARY = "build123d"
 DESCRIPTION = "Charybdis Nano ball housing and PMW3610 mount with a direct lens-gap setting."
 PARAMETERS = {
     "ball_diameter_mm": 34.0,

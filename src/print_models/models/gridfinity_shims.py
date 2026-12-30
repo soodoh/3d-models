@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 
 NAME = "gridfinity_shims"
-CAD_LIBRARY = "build123d"
 DESCRIPTION = "Simple rectangular Gridfinity drawer/baseplate shims in one or more widths."
 PARAMETERS = {
     "length_mm": 84.0,

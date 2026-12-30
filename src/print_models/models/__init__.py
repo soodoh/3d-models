@@ -1,1 +1,1 @@
-"""Starter CadQuery model modules."""
+"""Model modules."""

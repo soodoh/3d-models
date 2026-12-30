@@ -186,7 +186,7 @@ def build_model(source: str, raw_parameters: list[str]) -> tuple[ModuleType, Any
 
 def load_module_from_path(path: Path) -> tuple[ModuleType, CapturedObjects]:
     module_path = path.resolve()
-    module_name = f"cadquery_preview_{sanitize_module_name(module_path.stem)}"
+    module_name = f"model_preview_{sanitize_module_name(module_path.stem)}"
     spec = importlib.util.spec_from_file_location(module_name, module_path)
     if spec is None or spec.loader is None:
         raise SystemExit(f"Could not load Python module from {module_path}.")
@@ -267,7 +267,6 @@ def preview_options(args: argparse.Namespace, view: str) -> dict[str, Any]:
         "width": args.width,
         "height": args.height,
         "direction": VIEW_DIRECTIONS[view],
-        "show_axes": view in {"isometric", "iso"},
         "show_hidden": not args.hide_hidden,
     }
 

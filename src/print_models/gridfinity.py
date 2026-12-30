@@ -4,14 +4,10 @@ Dimensions follow the Gridfinity profile as implemented by cq-gridfinity 0.5.7 (
 2023 Michael Gale), so parts made here fit the ones this repository made with that library.
 
 Bins and baseplates are centered on the origin in X and Y and rest on Z=0.
-
-build123d and CadQuery bundle different CAD kernels that crash Python when both run in one process.
-Do not import this module from a CadQuery model.
 """
 
 from __future__ import annotations
 
-import sys
 from collections.abc import Iterable
 from typing import NamedTuple
 
@@ -33,9 +29,6 @@ from build123d import (
     extrude,
     fillet,
 )
-
-if "cadquery" in sys.modules:
-    raise ImportError("print_models.gridfinity cannot run in a process that has loaded CadQuery.")
 
 GRID_MM = 42.0
 HEIGHT_UNIT_MM = 7.0
