@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from print_models.models._cadquery_gridfinity_box import FractionalDividerGridfinityBox
 from print_models.models.gridfinity_box import (
     GRID_UNIT_MM,
     GRIDFINITY_BODY_FOOTPRINT_REDUCTION_MM,
-    FractionalDividerGridfinityBox,
 )
 
 NAME = "gridfinity_irregular_box"

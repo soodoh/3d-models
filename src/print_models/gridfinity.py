@@ -73,6 +73,9 @@ _ON_FLOOR = (Align.CENTER, Align.CENTER, Align.MIN)
 _TOLERANCE_MM = 1e-4
 
 
+Range = tuple[float, float]
+
+
 class Divider(NamedTuple):
     """A divider centerline and its span along the other axis, in grid units.
 
@@ -211,6 +214,13 @@ def _prism(size: tuple[float, float], radius: float, z: float, height: float) ->
 def block(size: tuple[float, float], z: float, height: float) -> Part:
     """Build a box centered in X and Y with its bottom at ``z``."""
     return Pos(0, 0, z) * Box(*size, height, align=_ON_FLOOR)
+
+
+def box_between(x: Range, y: Range, z: Range) -> Part:
+    """Build a box from its minimum and maximum on each axis."""
+    corner = (Align.MIN, Align.MIN, Align.MIN)
+    size = (x[1] - x[0], y[1] - y[0], z[1] - z[0])
+    return Pos(x[0], y[0], z[0]) * Box(*size, align=corner)
 
 
 def _stepped_prism(

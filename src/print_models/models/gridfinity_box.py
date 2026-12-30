@@ -4,11 +4,15 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
-from print_models.cadquery_speedups import use_indexed_shape_lookup
-from print_models.dovetail import trapezoidal_panel
+if TYPE_CHECKING:
+    from build123d import BoundBox, Part
+
+    from print_models.gridfinity import Divider, Range
 
 NAME = "gridfinity_box"
+CAD_LIBRARY = "build123d"
 DESCRIPTION = (
     "Gridfinity storage box with a stacking lip or optional matching dovetail lid, solid "
     "filled or hollow interior, no-hole bottom, customizable lid text, fractional dividers, "
@@ -145,152 +149,6 @@ DOVETAIL_LID_TEXT_OVERLAP_MM = 0.05
 DOVETAIL_LID_TEXT_MARGIN_MM = 1.5
 
 
-class FractionalDividerGridfinityBox:
-    """GridfinityBox wrapper that renders dividers at explicit centerline positions."""
-
-    def __init__(
-        self,
-        *,
-        unit_width: int,
-        unit_depth: int,
-        unit_height: int,
-        horizontal_specs: tuple[DividerSpec, ...],
-        vertical_specs: tuple[DividerSpec, ...],
-        wall_thickness_mm: float,
-        divider_thickness_mm: float,
-        scoops: bool,
-        lip_enabled: bool,
-        solid: bool = False,
-    ) -> None:
-        from cqgridfinity import GridfinityBox
-
-        use_indexed_shape_lookup()
-
-        class CustomGridfinityBox(GridfinityBox):
-            def __init__(self, *args, **kwargs):
-                self.custom_horizontal_specs = horizontal_specs
-                self.custom_vertical_specs = vertical_specs
-                self.custom_divider_thickness_mm = divider_thickness_mm
-                super().__init__(*args, **kwargs)
-
-            @property
-            def has_dividers(self):
-                return bool(self.custom_horizontal_specs or self.custom_vertical_specs)
-
-            def render_dividers(self):
-                import cadquery as cq
-
-                result = None
-
-                for divider_spec in self.custom_vertical_specs:
-                    y_center, y_length = self.divider_span_center_and_length(
-                        span_start_u=divider_spec.span_start_u,
-                        span_end_u=divider_spec.span_end_u,
-                        axis_unit_count=self.width_u,
-                        outer_axis_size=self.outer_w,
-                        half_axis=self.half_w,
-                    )
-                    wall = (
-                        cq.Workplane("XY")
-                        .rect(self.custom_divider_thickness_mm, y_length)
-                        .extrude(self.max_height)
-                        .translate(
-                            (
-                                divider_spec.position_u * GRID_UNIT_MM - self.half_in,
-                                y_center,
-                                self.floor_h,
-                            )
-                        )
-                    )
-                    result = wall if result is None else result.union(wall)
-
-                for divider_spec in self.custom_horizontal_specs:
-                    x_center, x_length = self.divider_span_center_and_length(
-                        span_start_u=divider_spec.span_start_u,
-                        span_end_u=divider_spec.span_end_u,
-                        axis_unit_count=self.length_u,
-                        outer_axis_size=self.outer_l,
-                        half_axis=self.half_l,
-                    )
-                    wall = (
-                        cq.Workplane("XY")
-                        .rect(x_length, self.custom_divider_thickness_mm)
-                        .extrude(self.max_height)
-                        .translate(
-                            (
-                                x_center,
-                                divider_spec.position_u * GRID_UNIT_MM - self.half_in,
-                                self.floor_h,
-                            )
-                        )
-                    )
-                    result = wall if result is None else result.union(wall)
-
-                return result
-
-            def divider_span_center_and_length(
-                self,
-                *,
-                span_start_u,
-                span_end_u,
-                axis_unit_count,
-                outer_axis_size,
-                half_axis,
-            ):
-                if span_start_u == 0:
-                    span_start = half_axis - outer_axis_size / 2.0
-                else:
-                    span_start = span_start_u * GRID_UNIT_MM - self.half_in
-
-                if span_end_u == axis_unit_count:
-                    span_end = half_axis + outer_axis_size / 2.0
-                else:
-                    span_end = span_end_u * GRID_UNIT_MM - self.half_in
-
-                return span_start + (span_end - span_start) / 2.0, span_end - span_start
-
-        self.box = CustomGridfinityBox(
-            unit_width,
-            unit_depth,
-            unit_height,
-            holes=False,
-            solid=solid,
-            scoops=scoops,
-            labels=False,
-            no_lip=not lip_enabled,
-            fillet_interior=not _has_partial_dividers(
-                horizontal_specs=horizontal_specs,
-                vertical_specs=vertical_specs,
-                unit_width=unit_width,
-                unit_depth=unit_depth,
-            ),
-            wall_th=wall_thickness_mm,
-        )
-
-    def render(self):
-        return self.box.render()
-
-
-def split_filled_gridfinity_cradle(
-    rendered_box,
-    *,
-    unit_width: int,
-    unit_depth: int,
-    unit_height: int,
-    split_width_positions_u: tuple[float, ...],
-    split_depth_positions_u: tuple[float, ...] = (),
-    wall_thickness_mm: float,
-) -> dict[str, object]:
-    """Split a filled cradle into exact clipped parts."""
-    return _split_rendered_box(
-        rendered_box,
-        split_width_positions_u=split_width_positions_u,
-        split_depth_positions_u=split_depth_positions_u,
-        unit_width=unit_width,
-        unit_depth=unit_depth,
-    )
-
-
 def build(
     unit_width: int = 5,
     unit_depth: int = 5,
@@ -317,6 +175,8 @@ def build(
     Set stackable_lip=False to remove the top mating lip.
     Set solid=True to fill the box interior completely.
     """
+    from print_models.gridfinity import gridfinity_bin
+
     _validate_unit_count("unit_width", unit_width)
     _validate_unit_count("unit_depth", unit_depth)
     _validate_unit_count("unit_height", unit_height)
@@ -366,19 +226,24 @@ def build(
         unit_depth=unit_depth,
     )
 
-    box = FractionalDividerGridfinityBox(
-        unit_width=unit_width,
-        unit_depth=unit_depth,
-        unit_height=render_unit_height,
-        horizontal_specs=horizontal_specs,
-        vertical_specs=vertical_specs,
-        wall_thickness_mm=effective_wall_thickness_mm,
-        divider_thickness_mm=divider_thickness_mm,
-        scoops=scoops,
+    rendered_box = gridfinity_bin(
+        unit_width,
+        unit_depth,
+        render_unit_height,
+        wall=effective_wall_thickness_mm,
+        lip=stackable_lip and normalized_lid_style == "none",
         solid=solid,
-        lip_enabled=stackable_lip and normalized_lid_style == "none",
+        scoops=scoops,
+        horizontal_dividers=[_core_divider(spec) for spec in horizontal_specs],
+        vertical_dividers=[_core_divider(spec) for spec in vertical_specs],
+        divider_thickness=divider_thickness_mm,
+        round_interior=not _has_partial_dividers(
+            horizontal_specs=horizontal_specs,
+            vertical_specs=vertical_specs,
+            unit_width=unit_width,
+            unit_depth=unit_depth,
+        ),
     )
-    rendered_box = box.render()
     rendered_lid = None
     if normalized_lid_style == "none":
         layout = None
@@ -442,9 +307,10 @@ def build(
         allow_rotation=allow_rotation,
         companion_rendered=rendered_lid,
     )
-    box_bounding_box = rendered_box.val().BoundingBox()
-    box_parts = _split_rendered_box(
+    box_bounding_box = rendered_box.bounding_box()
+    box_parts = _split_rendered_part(
         rendered_box,
+        reference_bounding_box=box_bounding_box,
         split_width_positions_u=split_width_positions_u,
         split_depth_positions_u=split_depth_positions_u,
         unit_width=unit_width,
@@ -491,6 +357,12 @@ def build(
     )
 
 
+def _core_divider(spec: DividerSpec) -> Divider:
+    from print_models.gridfinity import Divider
+
+    return Divider(spec.position_u, spec.span_start_u, spec.span_end_u)
+
+
 def _resolve_lid_style(lid_style: str) -> str:
     if not isinstance(lid_style, str):
         raise ValueError("lid_style must be one of: none, ziplock, wrap")
@@ -512,26 +384,60 @@ def _resolve_lid_text(lid_text: str, *, lid_style: str) -> str:
     return normalized
 
 
-def _trim_dovetail_body_height(rendered_box, *, unit_height: int):
-    import cadquery as cq
+def _trim_dovetail_body_height(rendered_box: Part, *, unit_height: int) -> Part:
+    from print_models.gridfinity import box_between
 
-    bounding_box = rendered_box.val().BoundingBox()
+    bounds = rendered_box.bounding_box()
     target_top_z = max(
         unit_height * DOVETAIL_BODY_HEIGHT_PER_UNIT_MM,
         DOVETAIL_MINIMUM_BODY_HEIGHT_MM,
     )
-    crop = (
-        cq.Workplane("XY")
-        .box(bounding_box.xlen + 2.0, bounding_box.ylen + 2.0, target_top_z + 1.0)
-        .translate(
-            (
-                bounding_box.xmin + bounding_box.xlen / 2.0,
-                bounding_box.ymin + bounding_box.ylen / 2.0,
-                (target_top_z - 1.0) / 2.0,
-            )
-        )
+    return rendered_box & box_between(
+        (bounds.min.X - 1.0, bounds.max.X + 1.0),
+        (bounds.min.Y - 1.0, bounds.max.Y + 1.0),
+        (-1.0, target_top_z),
     )
-    return rendered_box.intersect(crop).clean()
+
+
+def _oriented_box(layout: DovetailLayout, *, cross: Range, slide: Range, z: Range) -> Part:
+    """Build a box from spans across and along the lid's slide direction."""
+    from print_models.gridfinity import box_between
+
+    if layout.slide_axis == "depth":
+        return box_between(cross, slide, z)
+    return box_between(slide, cross, z)
+
+
+def _oriented_prism(
+    layout: DovetailLayout,
+    profile: Iterable[tuple[float, float]],
+    span: Range,
+    *,
+    along_slide: bool,
+) -> Part:
+    """Extrude an upright profile, given as (horizontal position, z), over a span.
+
+    The profile's horizontal axis runs across the slide direction when it is extruded along it, and
+    along the slide direction otherwise.
+    """
+    from build123d import Polyline, extrude, make_face
+
+    extrudes_along_y = along_slide == (layout.slide_axis == "depth")
+    if extrudes_along_y:
+        points = [(position, span[0], z) for position, z in profile]
+    else:
+        points = [(span[0], position, z) for position, z in profile]
+    direction = (0.0, 1.0, 0.0) if extrudes_along_y else (1.0, 0.0, 0.0)
+    return extrude(
+        make_face(Polyline(*points, close=True)), amount=span[1] - span[0], dir=direction
+    )
+
+
+def _slide_bounds(bounds: BoundBox, layout: DovetailLayout) -> tuple[Range, Range]:
+    """Return the ranges a bounding box covers across and along the slide direction."""
+    x_range = (bounds.min.X, bounds.max.X)
+    y_range = (bounds.min.Y, bounds.max.Y)
+    return (x_range, y_range) if layout.slide_axis == "depth" else (y_range, x_range)
 
 
 def _resolve_dovetail_layout(
@@ -541,10 +447,10 @@ def _resolve_dovetail_layout(
     unit_depth: int,
     wall_thickness_mm: float = DOVETAIL_MINIMUM_WALL_MM,
 ) -> DovetailLayout:
-    bounding_box = rendered_box.val().BoundingBox()
+    bounding_box = rendered_box.bounding_box()
     slide_axis = "depth" if unit_depth >= unit_width else "width"
-    cross_extent = bounding_box.xlen if slide_axis == "depth" else bounding_box.ylen
-    slide_extent = bounding_box.ylen if slide_axis == "depth" else bounding_box.xlen
+    cross_extent = bounding_box.size.X if slide_axis == "depth" else bounding_box.size.Y
+    slide_extent = bounding_box.size.Y if slide_axis == "depth" else bounding_box.size.X
     cross_units = unit_width if slide_axis == "depth" else unit_depth
     slide_units = unit_depth if slide_axis == "depth" else unit_width
     nominal_cross_extent = cross_units * GRID_UNIT_MM - DOVETAIL_REFERENCE_ENVELOPE_REDUCTION_MM
@@ -555,8 +461,8 @@ def _resolve_dovetail_layout(
     if top_width <= 2.0 * DOVETAIL_OPENING_SIDE_MARGIN_MM or lid_length <= 0:
         raise ValueError("Gridfinity footprint is too small for a printable dovetail lid.")
 
-    center_x = bounding_box.xmin + bounding_box.xlen / 2.0
-    center_y = bounding_box.ymin + bounding_box.ylen / 2.0
+    center_x = bounding_box.min.X + bounding_box.size.X / 2.0
+    center_y = bounding_box.min.Y + bounding_box.size.Y / 2.0
     slide_center = center_y if slide_axis == "depth" else center_x
     return DovetailLayout(
         slide_axis=slide_axis,
@@ -564,48 +470,36 @@ def _resolve_dovetail_layout(
         slide_extent=slide_extent,
         center_x=center_x,
         center_y=center_y,
-        box_top_z=bounding_box.zmax,
+        box_top_z=bounding_box.max.Z,
         lid_bottom_width=lid_bottom_width,
         lid_length=lid_length,
         lid_slide_center=slide_center + DOVETAIL_THROAT_MM / 2.0,
-        channel_floor_z=bounding_box.zmax - DOVETAIL_SIDE_SHOULDER_DROP_MM,
+        channel_floor_z=bounding_box.max.Z - DOVETAIL_SIDE_SHOULDER_DROP_MM,
         interior_floor_z=DOVETAIL_INTERIOR_FLOOR_Z,
-        interior_ceiling_z=bounding_box.zmax - DOVETAIL_INTERIOR_CEILING_DROP_MM,
+        interior_ceiling_z=bounding_box.max.Z - DOVETAIL_INTERIOR_CEILING_DROP_MM,
         wall_thickness_mm=wall_thickness_mm,
     )
 
 
-def _raise_dovetail_floor(rendered_box, *, layout: DovetailLayout):
-    import cadquery as cq
+def _raise_dovetail_floor(rendered_box: Part, *, layout: DovetailLayout) -> Part:
+    from print_models.gridfinity import box_between
 
-    bounding_box = rendered_box.val().BoundingBox()
+    bounds = rendered_box.bounding_box()
     inset = layout.wall_thickness_mm + DOVETAIL_FLOOR_FILLET_RUN_MM
-    width = bounding_box.xlen - 2.0 * inset
-    depth = bounding_box.ylen - 2.0 * inset
-    height = layout.interior_floor_z - DOVETAIL_UPSTREAM_FLOOR_Z
-    if width <= 0 or depth <= 0 or height <= 0:
+    x_range = (bounds.min.X + inset, bounds.max.X - inset)
+    y_range = (bounds.min.Y + inset, bounds.max.Y - inset)
+    z_range = (DOVETAIL_UPSTREAM_FLOOR_Z, layout.interior_floor_z)
+    if any(minimum >= maximum for minimum, maximum in (x_range, y_range, z_range)):
         return rendered_box
-    floor = (
-        cq.Workplane("XY")
-        .rect(width, depth)
-        .extrude(height)
-        .translate((layout.center_x, layout.center_y, DOVETAIL_UPSTREAM_FLOOR_Z))
-    )
-    return rendered_box.union(floor).clean()
+    return rendered_box + box_between(x_range, y_range, z_range)
 
 
 def _resolve_wrap_profile_bounds(rendered_box, *, layout: DovetailLayout):
-    bounding_box = rendered_box.val().BoundingBox()
-    if layout.slide_axis == "depth":
-        cross_minimum = bounding_box.xmin + layout.wall_thickness_mm
-        cross_maximum = bounding_box.xmax - layout.wall_thickness_mm
-        slide_minimum = bounding_box.ymin + layout.wall_thickness_mm
-        slide_maximum = bounding_box.ymax - layout.wall_thickness_mm
-    else:
-        cross_minimum = bounding_box.ymin + layout.wall_thickness_mm
-        cross_maximum = bounding_box.ymax - layout.wall_thickness_mm
-        slide_minimum = bounding_box.xmin + layout.wall_thickness_mm
-        slide_maximum = bounding_box.xmax - layout.wall_thickness_mm
+    cross, slide = _slide_bounds(rendered_box.bounding_box(), layout)
+    cross_minimum = cross[0] + layout.wall_thickness_mm
+    cross_maximum = cross[1] - layout.wall_thickness_mm
+    slide_minimum = slide[0] + layout.wall_thickness_mm
+    slide_maximum = slide[1] - layout.wall_thickness_mm
 
     inner_cross_span = cross_maximum - cross_minimum
     cross_scale = min(1.0, inner_cross_span / DOVETAIL_WRAP_REFERENCE_INNER_SPAN_MM)
@@ -626,7 +520,7 @@ def _resolve_wrap_profile_bounds(rendered_box, *, layout: DovetailLayout):
 
 
 def _add_wrap_interior(rendered_box, *, layout: DovetailLayout):
-    import cadquery as cq
+    from build123d import Polyline, ThreePointArc, extrude, make_face
 
     (
         cross_minimum,
@@ -640,68 +534,38 @@ def _add_wrap_interior(rendered_box, *, layout: DovetailLayout):
     if radius <= POSITION_TOLERANCE_MM:
         return rendered_box
 
-    inner_cross_span = cross_maximum - cross_minimum
     center_cross = left_spring + radius
     center_z = layout.interior_floor_z + radius
-    filler_bottom_z = DOVETAIL_UPSTREAM_FLOOR_Z
-    filler_height = layout.interior_ceiling_z - filler_bottom_z
-    slide_span = slide_maximum - slide_minimum
+    trough_top_z = layout.interior_ceiling_z + 1.0
+    slides_along_y = layout.slide_axis == "depth"
 
-    if layout.slide_axis == "depth":
-        filler = (
-            cq.Workplane("XY")
-            .box(inner_cross_span, slide_span, filler_height)
-            .translate(
-                (
-                    (cross_minimum + cross_maximum) / 2.0,
-                    (slide_minimum + slide_maximum) / 2.0,
-                    filler_bottom_z + filler_height / 2.0,
-                )
-            )
-        )
-        trough_profile = (
-            cq.Workplane("XZ")
-            .moveTo(left_spring, layout.interior_ceiling_z + 1.0)
-            .lineTo(left_spring, center_z)
-            .threePointArc(
-                (center_cross, layout.interior_floor_z),
-                (right_spring, center_z),
-            )
-            .lineTo(right_spring, layout.interior_ceiling_z + 1.0)
-            .close()
-        )
-        trough = trough_profile.extrude(slide_span / 2.0 + 1.0, both=True).translate(
-            (0.0, (slide_minimum + slide_maximum) / 2.0, 0.0)
-        )
-    else:
-        filler = (
-            cq.Workplane("XY")
-            .box(slide_span, inner_cross_span, filler_height)
-            .translate(
-                (
-                    (slide_minimum + slide_maximum) / 2.0,
-                    (cross_minimum + cross_maximum) / 2.0,
-                    filler_bottom_z + filler_height / 2.0,
-                )
-            )
-        )
-        trough_profile = (
-            cq.Workplane("YZ")
-            .moveTo(left_spring, layout.interior_ceiling_z + 1.0)
-            .lineTo(left_spring, center_z)
-            .threePointArc(
-                (center_cross, layout.interior_floor_z),
-                (right_spring, center_z),
-            )
-            .lineTo(right_spring, layout.interior_ceiling_z + 1.0)
-            .close()
-        )
-        trough = trough_profile.extrude(slide_span / 2.0 + 1.0, both=True).translate(
-            ((slide_minimum + slide_maximum) / 2.0, 0.0, 0.0)
-        )
+    def trough_point(cross: float, z: float) -> tuple[float, float, float]:
+        start = slide_minimum - 1.0
+        return (cross, start, z) if slides_along_y else (start, cross, z)
 
-    wrap_insert = filler.cut(trough)
-    return rendered_box.union(wrap_insert).clean()
+    left_edge = trough_point(left_spring, center_z)
+    right_edge = trough_point(right_spring, center_z)
+    outline = [
+        ThreePointArc(left_edge, trough_point(center_cross, layout.interior_floor_z), right_edge),
+        Polyline(
+            right_edge,
+            trough_point(right_spring, trough_top_z),
+            trough_point(left_spring, trough_top_z),
+            left_edge,
+        ),
+    ]
+    trough = extrude(
+        make_face(outline),
+        amount=slide_maximum - slide_minimum + 2.0,
+        dir=(0.0, 1.0, 0.0) if slides_along_y else (1.0, 0.0, 0.0),
+    )
+    filler = _oriented_box(
+        layout,
+        cross=(cross_minimum, cross_maximum),
+        slide=(slide_minimum, slide_maximum),
+        z=(DOVETAIL_UPSTREAM_FLOOR_Z, layout.interior_ceiling_z),
+    )
+    return rendered_box + (filler - trough)
 
 
 def _divider_cross_span(
@@ -733,7 +597,7 @@ def _validate_wrap_divider_visibility(
     vertical_specs: tuple[DividerSpec, ...],
     divider_thickness_mm: float,
 ) -> None:
-    bounding_box = rendered_box.val().BoundingBox()
+    bounding_box = rendered_box.bounding_box()
     *_, radius, opening_minimum, opening_maximum = _resolve_wrap_profile_bounds(
         rendered_box,
         layout=layout,
@@ -742,13 +606,13 @@ def _validate_wrap_divider_visibility(
         return
 
     if layout.slide_axis == "depth":
-        axis_minimum, axis_maximum = bounding_box.xmin, bounding_box.xmax
+        axis_minimum, axis_maximum = bounding_box.min.X, bounding_box.max.X
         divider_groups = (
             ("horizontal", horizontal_specs, False),
             ("vertical", vertical_specs, True),
         )
     else:
-        axis_minimum, axis_maximum = bounding_box.ymin, bounding_box.ymax
+        axis_minimum, axis_maximum = bounding_box.min.Y, bounding_box.max.Y
         divider_groups = (
             ("horizontal", horizontal_specs, True),
             ("vertical", vertical_specs, False),
@@ -781,7 +645,7 @@ def _validate_wrap_raised_floor_visibility(
     wall_thickness_mm: float,
     floor_top_z: float,
 ) -> None:
-    baseline_volume = rendered_box.val().Volume()
+    baseline_volume = rendered_box.volume
     for raised_floor_spec in raised_floor_specs:
         candidate = _apply_raised_floors(
             rendered_box,
@@ -789,7 +653,7 @@ def _validate_wrap_raised_floor_visibility(
             wall_thickness_mm=wall_thickness_mm,
             floor_top_z=floor_top_z,
         )
-        if candidate.val().Volume() <= baseline_volume + DOVETAIL_VISIBLE_VOLUME_TOLERANCE_MM3:
+        if candidate.volume <= baseline_volume + DOVETAIL_VISIBLE_VOLUME_TOLERANCE_MM3:
             formatted_spec = _format_raised_floor_spec(raised_floor_spec)
             raise ValueError(
                 f"wrap raised floor {formatted_spec} is fully embedded in the wrap shelf "
@@ -811,74 +675,27 @@ def _validate_dovetail_raised_floors(
             )
 
 
-def _clear_dovetail_interior_headspace(rendered_box, *, layout: DovetailLayout):
-    import cadquery as cq
+def _clear_dovetail_interior_headspace(rendered_box: Part, *, layout: DovetailLayout) -> Part:
+    from print_models.gridfinity import box_between
 
-    bounding_box = rendered_box.val().BoundingBox()
-    width = bounding_box.xlen - 2.0 * layout.wall_thickness_mm
-    depth = bounding_box.ylen - 2.0 * layout.wall_thickness_mm
-    cutter_height = layout.box_top_z - layout.interior_ceiling_z + 1.0
-    cutter = (
-        cq.Workplane("XY")
-        .box(width, depth, cutter_height)
-        .translate(
-            (
-                layout.center_x,
-                layout.center_y,
-                layout.interior_ceiling_z + cutter_height / 2.0,
-            )
-        )
+    bounds = rendered_box.bounding_box()
+    wall = layout.wall_thickness_mm
+    return rendered_box - box_between(
+        (bounds.min.X + wall, bounds.max.X - wall),
+        (bounds.min.Y + wall, bounds.max.Y - wall),
+        (layout.interior_ceiling_z, layout.box_top_z + 1.0),
     )
-    return rendered_box.cut(cutter).clean()
 
 
-def _dovetail_panel(
-    *,
-    layout: DovetailLayout,
-    length: float,
-    bottom_width: float,
-    height: float,
-    bottom_z: float,
-    slide_center: float,
-    side_inset: float = DOVETAIL_SIDE_INSET_MM,
-    front_inset: float = 0.0,
-):
-    import cadquery as cq
-
-    panel = trapezoidal_panel(
-        cq,
-        length=length,
-        bottom_width=bottom_width,
-        height=height,
-        side_inset=side_inset,
-        extrusion_axis="y" if layout.slide_axis == "depth" else "x",
-        front_inset=front_inset,
+def _add_dovetail_channels(rendered_box: Part, layout: DovetailLayout) -> Part:
+    (cross_minimum, cross_maximum), (slide_minimum, slide_maximum) = _slide_bounds(
+        rendered_box.bounding_box(), layout
     )
-    if layout.slide_axis == "depth":
-        return panel.translate((layout.center_x, slide_center, bottom_z))
-    return panel.translate((slide_center, layout.center_y, bottom_z))
-
-
-def _add_dovetail_channels(rendered_box, layout: DovetailLayout):
-    import cadquery as cq
-
-    bounding_box = rendered_box.val().BoundingBox()
     top_z = layout.box_top_z
     side_shoulder_z = top_z - DOVETAIL_SIDE_SHOULDER_DROP_MM
     throat_top_z = top_z - DOVETAIL_LID_THICKNESS_MM
     front_shoulder_z = top_z - DOVETAIL_FRONT_SHOULDER_DROP_MM
     interior_reach = layout.wall_thickness_mm + DOVETAIL_CHANNEL_INTERIOR_REACH_MM
-
-    if layout.slide_axis == "depth":
-        cross_minimum, cross_maximum = bounding_box.xmin, bounding_box.xmax
-        slide_minimum, slide_maximum = bounding_box.ymin, bounding_box.ymax
-        side_plane = "XZ"
-        end_plane = "YZ"
-    else:
-        cross_minimum, cross_maximum = bounding_box.ymin, bounding_box.ymax
-        slide_minimum, slide_maximum = bounding_box.xmin, bounding_box.xmax
-        side_plane = "YZ"
-        end_plane = "XZ"
 
     left_boundary = cross_minimum + DOVETAIL_THROAT_MM
     right_boundary = cross_maximum - DOVETAIL_THROAT_MM
@@ -896,24 +713,11 @@ def _add_dovetail_channels(rendered_box, layout: DovetailLayout):
         (right_boundary, throat_top_z),
         (right_boundary, side_shoulder_z),
     )
-    side_track_start = slide_minimum + DOVETAIL_THROAT_MM
-    side_track_length = slide_maximum - side_track_start
-    side_track_center = side_track_start + side_track_length / 2.0
-    side_cutters = (
-        cq.Workplane(side_plane)
-        .polyline(left_points)
-        .close()
-        .extrude(side_track_length / 2.0, both=True)
-    ).union(
-        cq.Workplane(side_plane)
-        .polyline(right_points)
-        .close()
-        .extrude(side_track_length / 2.0, both=True)
-    )
-    if layout.slide_axis == "depth":
-        side_cutters = side_cutters.translate((0.0, side_track_center, 0.0))
-    else:
-        side_cutters = side_cutters.translate((side_track_center, 0.0, 0.0))
+    side_track = (slide_minimum + DOVETAIL_THROAT_MM, slide_maximum)
+    side_cutters = [
+        _oriented_prism(layout, points, side_track, along_slide=True)
+        for points in (left_points, right_points)
+    ]
 
     front_boundary = slide_minimum + DOVETAIL_THROAT_MM
     front_points = (
@@ -923,219 +727,115 @@ def _add_dovetail_channels(rendered_box, layout: DovetailLayout):
         (slide_minimum + interior_reach, top_z),
         (slide_minimum + interior_reach, front_shoulder_z),
     )
-    front_half_length = (cross_maximum - cross_minimum - 2.0 * interior_reach) / 2.0
-    front_cutter = (
-        cq.Workplane(end_plane).polyline(front_points).close().extrude(front_half_length, both=True)
+    front_cutter = _oriented_prism(
+        layout,
+        front_points,
+        (cross_minimum + interior_reach, cross_maximum - interior_reach),
+        along_slide=False,
     )
-    if layout.slide_axis == "depth":
-        front_cutter = front_cutter.translate((layout.center_x, 0.0, 0.0))
-    else:
-        front_cutter = front_cutter.translate((0.0, layout.center_y, 0.0))
+    open_end_cutter = _oriented_box(
+        layout,
+        cross=(
+            cross_minimum + layout.wall_thickness_mm,
+            cross_maximum - layout.wall_thickness_mm,
+        ),
+        slide=(slide_maximum - layout.wall_thickness_mm, slide_maximum + 1.0),
+        z=(side_shoulder_z, top_z + 1.0),
+    )
 
-    open_end_span = layout.wall_thickness_mm + 1.0
-    open_end_height = top_z - side_shoulder_z + 1.0
-    if layout.slide_axis == "depth":
-        open_end_cutter = (
-            cq.Workplane("XY")
-            .box(
-                cross_maximum - cross_minimum - 2.0 * layout.wall_thickness_mm,
-                open_end_span,
-                open_end_height,
-            )
-            .translate(
-                (
-                    layout.center_x,
-                    slide_maximum - layout.wall_thickness_mm + open_end_span / 2.0,
-                    side_shoulder_z + open_end_height / 2.0,
-                )
-            )
-        )
-    else:
-        open_end_cutter = (
-            cq.Workplane("XY")
-            .box(
-                open_end_span,
-                cross_maximum - cross_minimum - 2.0 * layout.wall_thickness_mm,
-                open_end_height,
-            )
-            .translate(
-                (
-                    slide_maximum - layout.wall_thickness_mm + open_end_span / 2.0,
-                    layout.center_y,
-                    side_shoulder_z + open_end_height / 2.0,
-                )
-            )
-        )
-
-    channelled_box = rendered_box.cut(
-        side_cutters.union(front_cutter).union(open_end_cutter)
-    ).clean()
-    exterior_guard = _dovetail_exterior_guard(rendered_box, layout=layout)
-    return channelled_box.union(exterior_guard).clean()
+    channelled_box = rendered_box - [*side_cutters, front_cutter, open_end_cutter]
+    return channelled_box + _dovetail_exterior_guard(rendered_box, layout=layout)
 
 
-def _dovetail_exterior_guard(rendered_box, *, layout: DovetailLayout):
+def _dovetail_exterior_guard(rendered_box: Part, *, layout: DovetailLayout) -> Part:
     """Restore the original exterior skin and closed corners around the lid channels."""
-    import cadquery as cq
-
-    bounding_box = rendered_box.val().BoundingBox()
-    skin_thickness = DOVETAIL_THROAT_MM
-    corner_span = (
+    cross, slide = _slide_bounds(rendered_box.bounding_box(), layout)
+    skin = DOVETAIL_THROAT_MM
+    corner = (
         layout.wall_thickness_mm + DOVETAIL_CHANNEL_INTERIOR_REACH_MM + DOVETAIL_BOOLEAN_OVERLAP_MM
     )
-    guard_bottom_z = layout.box_top_z - DOVETAIL_FRONT_SHOULDER_DROP_MM
-    guard_height = DOVETAIL_FRONT_SHOULDER_DROP_MM + DOVETAIL_BOOLEAN_OVERLAP_MM
-    guard_center_z = guard_bottom_z + guard_height / 2.0
+    z = (
+        layout.box_top_z - DOVETAIL_FRONT_SHOULDER_DROP_MM,
+        layout.box_top_z + DOVETAIL_BOOLEAN_OVERLAP_MM,
+    )
+    closed_corner = (slide[0], slide[0] + corner)
+    low_side, *others = (
+        _oriented_box(layout, cross=cross_span, slide=slide_span, z=z)
+        for cross_span, slide_span in (
+            ((cross[0], cross[0] + skin), slide),
+            ((cross[1] - skin, cross[1]), slide),
+            (cross, (slide[0], slide[0] + skin)),
+            ((cross[0], cross[0] + corner), closed_corner),
+            ((cross[1] - corner, cross[1]), closed_corner),
+        )
+    )
+    return rendered_box & (low_side + others)
 
+
+def _build_dovetail_lid_blank(layout: DovetailLayout) -> Part:
+    """Build a panel whose top narrows at both sides and at the closed end."""
+    from build123d import Polyline, loft, make_face
+
+    slide_start = layout.lid_slide_center - layout.lid_length / 2.0
+    slide_end = layout.lid_slide_center + layout.lid_length / 2.0
+    sections = []
+    for inset, z in ((0.0, 0.0), (DOVETAIL_SIDE_INSET_MM, DOVETAIL_LID_THICKNESS_MM)):
+        half_width = layout.lid_bottom_width / 2.0 - inset
+        corners = (
+            (-half_width, slide_start + inset),
+            (half_width, slide_start + inset),
+            (half_width, slide_end),
+            (-half_width, slide_end),
+        )
+        points = [_lid_point(layout, cross, slide, z) for cross, slide in corners]
+        sections.append(make_face(Polyline(*points, close=True)))
+    return _chamfer_dovetail_lid_closed_corners(loft(sections, ruled=True), layout=layout)
+
+
+def _lid_point(
+    layout: DovetailLayout, cross: float, slide: float, z: float = 0.0
+) -> tuple[float, float, float]:
+    """Place a point given across the lid from its center line and along its slide axis."""
     if layout.slide_axis == "depth":
-        guard_specs = (
-            (
-                skin_thickness,
-                bounding_box.ylen,
-                bounding_box.xmin + skin_thickness / 2.0,
-                layout.center_y,
-            ),
-            (
-                skin_thickness,
-                bounding_box.ylen,
-                bounding_box.xmax - skin_thickness / 2.0,
-                layout.center_y,
-            ),
-            (
-                bounding_box.xlen,
-                skin_thickness,
-                layout.center_x,
-                bounding_box.ymin + skin_thickness / 2.0,
-            ),
-            (
-                corner_span,
-                corner_span,
-                bounding_box.xmin + corner_span / 2.0,
-                bounding_box.ymin + corner_span / 2.0,
-            ),
-            (
-                corner_span,
-                corner_span,
-                bounding_box.xmax - corner_span / 2.0,
-                bounding_box.ymin + corner_span / 2.0,
-            ),
-        )
-    else:
-        guard_specs = (
-            (
-                bounding_box.xlen,
-                skin_thickness,
-                layout.center_x,
-                bounding_box.ymin + skin_thickness / 2.0,
-            ),
-            (
-                bounding_box.xlen,
-                skin_thickness,
-                layout.center_x,
-                bounding_box.ymax - skin_thickness / 2.0,
-            ),
-            (
-                skin_thickness,
-                bounding_box.ylen,
-                bounding_box.xmin + skin_thickness / 2.0,
-                layout.center_y,
-            ),
-            (
-                corner_span,
-                corner_span,
-                bounding_box.xmin + corner_span / 2.0,
-                bounding_box.ymin + corner_span / 2.0,
-            ),
-            (
-                corner_span,
-                corner_span,
-                bounding_box.xmin + corner_span / 2.0,
-                bounding_box.ymax - corner_span / 2.0,
-            ),
-        )
-
-    guard_parts = tuple(
-        cq.Workplane("XY")
-        .box(width, depth, guard_height)
-        .translate((center_x, center_y, guard_center_z))
-        for width, depth, center_x, center_y in guard_specs
-    )
-    exterior_guard = guard_parts[0]
-    for guard_part in guard_parts[1:]:
-        exterior_guard = exterior_guard.union(guard_part)
-    return rendered_box.intersect(exterior_guard).clean()
+        return (layout.center_x + cross, slide, z)
+    return (slide, layout.center_y + cross, z)
 
 
-def _build_dovetail_lid_blank(layout: DovetailLayout):
-    lid = _dovetail_panel(
-        layout=layout,
-        length=layout.lid_length,
-        bottom_width=layout.lid_bottom_width,
-        height=DOVETAIL_LID_THICKNESS_MM,
-        bottom_z=0.0,
-        slide_center=layout.lid_slide_center,
-        front_inset=DOVETAIL_SIDE_INSET_MM,
-    )
-    return _chamfer_dovetail_lid_closed_corners(lid, layout=layout)
-
-
-def _chamfer_dovetail_lid_closed_corners(lid, *, layout: DovetailLayout):
+def _chamfer_dovetail_lid_closed_corners(lid: Part, *, layout: DovetailLayout) -> Part:
     """Clear the restored closed box corners while retaining the lid's side dovetails."""
-    import cadquery as cq
+    from build123d import Polyline, extrude, make_face
 
-    bounding_box = lid.val().BoundingBox()
-    chamfer = DOVETAIL_LID_CORNER_CHAMFER_MM
+    half_width = layout.lid_bottom_width / 2.0
+    closed_end = layout.lid_slide_center - layout.lid_length / 2.0
     overlap = DOVETAIL_BOOLEAN_OVERLAP_MM
-    if layout.slide_axis == "depth":
-        corner_triangles = (
-            (
-                (bounding_box.xmin - overlap, bounding_box.ymin - overlap),
-                (bounding_box.xmin + chamfer + overlap, bounding_box.ymin - overlap),
-                (bounding_box.xmin - overlap, bounding_box.ymin + chamfer + overlap),
-            ),
-            (
-                (bounding_box.xmax + overlap, bounding_box.ymin - overlap),
-                (bounding_box.xmax - chamfer - overlap, bounding_box.ymin - overlap),
-                (bounding_box.xmax + overlap, bounding_box.ymin + chamfer + overlap),
-            ),
+    reach = DOVETAIL_LID_CORNER_CHAMFER_MM + overlap
+    cutters = []
+    for side in (-1.0, 1.0):
+        corners = (
+            (side * (half_width + overlap), closed_end - overlap),
+            (side * (half_width - reach), closed_end - overlap),
+            (side * (half_width + overlap), closed_end + reach),
         )
-    else:
-        corner_triangles = (
-            (
-                (bounding_box.xmin - overlap, bounding_box.ymin - overlap),
-                (bounding_box.xmin + chamfer + overlap, bounding_box.ymin - overlap),
-                (bounding_box.xmin - overlap, bounding_box.ymin + chamfer + overlap),
-            ),
-            (
-                (bounding_box.xmin - overlap, bounding_box.ymax + overlap),
-                (bounding_box.xmin + chamfer + overlap, bounding_box.ymax + overlap),
-                (bounding_box.xmin - overlap, bounding_box.ymax - chamfer - overlap),
-            ),
+        points = [_lid_point(layout, cross, slide, -overlap) for cross, slide in corners]
+        cutters.append(
+            extrude(
+                make_face(Polyline(*points, close=True)),
+                amount=DOVETAIL_LID_THICKNESS_MM + 2.0 * overlap,
+                dir=(0.0, 0.0, 1.0),
+            )
         )
-
-    cutter_height = DOVETAIL_LID_THICKNESS_MM + 2.0 * overlap
-    corner_cutters = tuple(
-        cq.Workplane("XY")
-        .polyline(corner_triangle)
-        .close()
-        .extrude(cutter_height)
-        .translate((0.0, 0.0, -overlap))
-        for corner_triangle in corner_triangles
-    )
-    return lid.cut(corner_cutters[0].union(corner_cutters[1])).clean()
+    return lid - cutters
 
 
-def _build_dovetail_lid(layout: DovetailLayout, lid_style: str):
-    lid = _build_dovetail_lid_blank(layout)
-    opening = _dovetail_lid_opening(layout, lid_style)
-    return lid.cut(opening).clean()
+def _build_dovetail_lid(layout: DovetailLayout, lid_style: str) -> Part:
+    return _build_dovetail_lid_blank(layout) - _dovetail_lid_opening(layout, lid_style)
 
 
 def _add_dovetail_lid_text(rendered_lid, *, layout: DovetailLayout, lid_text: str):
     if not lid_text:
         return rendered_lid
 
-    import cadquery as cq
+    from build123d import FontStyle, Pos, Rot, Text, extrude
 
     top_width = layout.lid_bottom_width - 2.0 * DOVETAIL_SIDE_INSET_MM
     opening_cross_minimum = -top_width / 2.0 + min(
@@ -1144,36 +844,26 @@ def _add_dovetail_lid_text(rendered_lid, *, layout: DovetailLayout, lid_text: st
     )
     rail_width = opening_cross_minimum + top_width / 2.0
     rail_center = -top_width / 2.0 + rail_width / 2.0
-    text_shape = cq.Workplane("XY").text(
-        lid_text,
-        DOVETAIL_LID_TEXT_SIZE_MM,
-        DOVETAIL_LID_TEXT_RAISE_MM + DOVETAIL_LID_TEXT_OVERLAP_MM,
-        combine=False,
-        font="Arial",
-        kind="bold",
+    text_shape = extrude(
+        Text(lid_text, DOVETAIL_LID_TEXT_SIZE_MM, font="Arial", font_style=FontStyle.BOLD),
+        amount=DOVETAIL_LID_TEXT_RAISE_MM + DOVETAIL_LID_TEXT_OVERLAP_MM,
     )
-    text_bounds = text_shape.val().BoundingBox()
+    text_size = text_shape.bounding_box().size
     available_cross_span = rail_width - 2.0 * DOVETAIL_LID_TEXT_MARGIN_MM
     available_slide_span = layout.lid_length - 2.0 * DOVETAIL_OPENING_END_MARGIN_MM
-    if text_bounds.ylen > available_cross_span or text_bounds.xlen > available_slide_span:
+    if text_size.Y > available_cross_span or text_size.X > available_slide_span:
         raise ValueError(
             f"lid_text {lid_text!r} does not fit the selected Gridfinity lid footprint."
         )
 
-    if layout.slide_axis == "depth":
-        text_shape = text_shape.rotate((0.0, 0.0, 0.0), (0.0, 0.0, 1.0), 90.0)
-        translation = (layout.center_x + rail_center, layout.lid_slide_center)
-    else:
-        translation = (layout.lid_slide_center, layout.center_y + rail_center)
-
-    text_shape = text_shape.translate(
-        (
-            translation[0],
-            translation[1],
-            DOVETAIL_LID_THICKNESS_MM - DOVETAIL_LID_TEXT_OVERLAP_MM,
-        )
+    position = _lid_point(
+        layout,
+        rail_center,
+        layout.lid_slide_center,
+        DOVETAIL_LID_THICKNESS_MM - DOVETAIL_LID_TEXT_OVERLAP_MM,
     )
-    return rendered_lid.union(text_shape).clean()
+    turn = 90.0 if layout.slide_axis == "depth" else 0.0
+    return rendered_lid + Pos(*position) * Rot(0.0, 0.0, turn) * text_shape
 
 
 def _add_dovetail_lid_split_bars(
@@ -1189,52 +879,37 @@ def _add_dovetail_lid_split_bars(
     if not split_width_positions_u and not split_depth_positions_u:
         return rendered_lid
 
-    import cadquery as cq
+    from print_models.gridfinity import box_between
 
     lid_blank = _build_dovetail_lid_blank(layout)
-    lid_box = lid_blank.val().BoundingBox()
-    bands = None
-    for split_coordinate in _axis_split_coordinates(
-        minimum=reference_bounding_box.xmin,
-        maximum=reference_bounding_box.xmax,
-        unit_count=unit_width,
-        split_positions_u=split_width_positions_u,
-    ):
-        band = (
-            cq.Workplane("XY")
-            .box(
-                DOVETAIL_LID_SPLIT_BAR_MM,
-                lid_box.ylen + 2.0,
-                lid_box.zlen + 2.0,
-            )
-            .translate((split_coordinate, layout.center_y, lid_box.zmin + lid_box.zlen / 2.0))
+    bounds = lid_blank.bounding_box()
+    half_bar = DOVETAIL_LID_SPLIT_BAR_MM / 2.0
+    x_range = (bounds.min.X - 1.0, bounds.max.X + 1.0)
+    y_range = (bounds.min.Y - 1.0, bounds.max.Y + 1.0)
+    z_range = (bounds.min.Z - 1.0, bounds.max.Z + 1.0)
+    bands = [
+        box_between((split_x - half_bar, split_x + half_bar), y_range, z_range)
+        for split_x in _axis_split_coordinates(
+            minimum=reference_bounding_box.min.X,
+            maximum=reference_bounding_box.max.X,
+            unit_count=unit_width,
+            split_positions_u=split_width_positions_u,
         )
-        bands = band if bands is None else bands.union(band)
-    for split_coordinate in _axis_split_coordinates(
-        minimum=reference_bounding_box.ymin,
-        maximum=reference_bounding_box.ymax,
-        unit_count=unit_depth,
-        split_positions_u=split_depth_positions_u,
-    ):
-        band = (
-            cq.Workplane("XY")
-            .box(
-                lid_box.xlen + 2.0,
-                DOVETAIL_LID_SPLIT_BAR_MM,
-                lid_box.zlen + 2.0,
-            )
-            .translate((layout.center_x, split_coordinate, lid_box.zmin + lid_box.zlen / 2.0))
+    ]
+    bands += [
+        box_between(x_range, (split_y - half_bar, split_y + half_bar), z_range)
+        for split_y in _axis_split_coordinates(
+            minimum=reference_bounding_box.min.Y,
+            maximum=reference_bounding_box.max.Y,
+            unit_count=unit_depth,
+            split_positions_u=split_depth_positions_u,
         )
-        bands = band if bands is None else bands.union(band)
-
-    if bands is None:
-        return rendered_lid
-    split_bars = lid_blank.intersect(bands)
-    return rendered_lid.union(split_bars).clean()
+    ]
+    return rendered_lid + [lid_blank & band for band in bands]
 
 
 def _dovetail_lid_opening(layout: DovetailLayout, lid_style: str):
-    import cadquery as cq
+    from build123d import Polyline, extrude, make_face
 
     top_width = layout.lid_bottom_width - 2.0 * DOVETAIL_SIDE_INSET_MM
     cross_left = -top_width / 2.0 + min(
@@ -1273,29 +948,21 @@ def _dovetail_lid_opening(layout: DovetailLayout, lid_style: str):
             (cross_left, slide_maximum),
         )
 
-    if layout.slide_axis == "depth":
-        points = tuple(
-            (layout.center_x + cross, layout.lid_slide_center + slide)
-            for cross, slide in local_points
-        )
-    else:
-        points = tuple(
-            (layout.lid_slide_center + slide, layout.center_y + cross)
-            for cross, slide in local_points
-        )
-    return (
-        cq.Workplane("XY")
-        .polyline(points)
-        .close()
-        .extrude(DOVETAIL_LID_THICKNESS_MM + 2.0)
-        .translate((0.0, 0.0, -1.0))
+    points = [
+        _lid_point(layout, cross, layout.lid_slide_center + slide, -1.0)
+        for cross, slide in local_points
+    ]
+    return extrude(
+        make_face(Polyline(*points, close=True)),
+        amount=DOVETAIL_LID_THICKNESS_MM + 2.0,
+        dir=(0.0, 0.0, 1.0),
     )
 
 
 def _inner_size(unit_count: int, wall_thickness_mm: float) -> float:
-    from cqgridfinity import GR_TOL
-
-    return unit_count * GRID_UNIT_MM - GR_TOL - 2 * wall_thickness_mm
+    return (
+        unit_count * GRID_UNIT_MM - GRIDFINITY_BODY_FOOTPRINT_REDUCTION_MM - 2 * wall_thickness_mm
+    )
 
 
 def _resolve_raised_floor_specs(
@@ -1395,50 +1062,40 @@ def _apply_raised_floors(
     *,
     raised_floor_specs: tuple[RaisedFloorSpec, ...],
     wall_thickness_mm: float,
-    floor_top_z: float | None = None,
+    floor_top_z: float = DOVETAIL_UPSTREAM_FLOOR_Z,
 ):
     if not raised_floor_specs:
         return rendered_box
 
-    import cadquery as cq
+    from print_models.gridfinity import box_between
 
-    if floor_top_z is None:
-        from cqgridfinity import GR_BASE_HEIGHT, GR_FLOOR
-
-        floor_top_z = GR_BASE_HEIGHT + GR_FLOOR
-    bounding_box = rendered_box.val().BoundingBox()
-    result = rendered_box
+    bounding_box = rendered_box.bounding_box()
+    raised_floors = []
 
     for raised_floor_spec in raised_floor_specs:
         x_minimum, x_maximum = _inner_unit_span_to_coordinates(
             span_start_u=raised_floor_spec.x_start_u,
             span_end_u=raised_floor_spec.x_end_u,
-            minimum=bounding_box.xmin,
-            maximum=bounding_box.xmax,
+            minimum=bounding_box.min.X,
+            maximum=bounding_box.max.X,
             wall_thickness_mm=wall_thickness_mm,
         )
         y_minimum, y_maximum = _inner_unit_span_to_coordinates(
             span_start_u=raised_floor_spec.y_start_u,
             span_end_u=raised_floor_spec.y_end_u,
-            minimum=bounding_box.ymin,
-            maximum=bounding_box.ymax,
+            minimum=bounding_box.min.Y,
+            maximum=bounding_box.max.Y,
             wall_thickness_mm=wall_thickness_mm,
         )
-        raised_floor = (
-            cq.Workplane("XY")
-            .rect(x_maximum - x_minimum, y_maximum - y_minimum)
-            .extrude(raised_floor_spec.height_mm)
-            .translate(
-                (
-                    x_minimum + (x_maximum - x_minimum) / 2.0,
-                    y_minimum + (y_maximum - y_minimum) / 2.0,
-                    floor_top_z,
-                )
+        raised_floors.append(
+            box_between(
+                (x_minimum, x_maximum),
+                (y_minimum, y_maximum),
+                (floor_top_z, floor_top_z + raised_floor_spec.height_mm),
             )
         )
-        result = result.union(raised_floor)
 
-    return result
+    return rendered_box + raised_floors
 
 
 def _inner_unit_span_to_coordinates(
@@ -1761,7 +1418,7 @@ def _resolve_print_bed_splits(
     if not auto_split:
         return split_width_positions_u, split_depth_positions_u
 
-    bounding_box = rendered_box.val().BoundingBox()
+    bounding_box = rendered_box.bounding_box()
     width_candidates = (
         (split_width_positions_u,)
         if split_width_positions_u
@@ -1776,15 +1433,15 @@ def _resolve_print_bed_splits(
     best: tuple[tuple[float, ...], tuple[float, ...], tuple[float, ...]] | None = None
     for width_positions in width_candidates:
         width_segments = _axis_segments(
-            minimum=bounding_box.xmin,
-            maximum=bounding_box.xmax,
+            minimum=bounding_box.min.X,
+            maximum=bounding_box.max.X,
             unit_count=unit_width,
             split_positions_u=width_positions,
         )
         for depth_positions in depth_candidates:
             depth_segments = _axis_segments(
-                minimum=bounding_box.ymin,
-                maximum=bounding_box.ymax,
+                minimum=bounding_box.min.Y,
+                maximum=bounding_box.max.Y,
                 unit_count=unit_depth,
                 split_positions_u=depth_positions,
             )
@@ -1797,16 +1454,16 @@ def _resolve_print_bed_splits(
             ):
                 continue
             if companion_rendered is not None:
-                companion_box = companion_rendered.val().BoundingBox()
+                companion_box = companion_rendered.bounding_box()
                 companion_width_segments = _clip_axis_segments(
                     width_segments,
-                    minimum=companion_box.xmin,
-                    maximum=companion_box.xmax,
+                    minimum=companion_box.min.X,
+                    maximum=companion_box.max.X,
                 )
                 companion_depth_segments = _clip_axis_segments(
                     depth_segments,
-                    minimum=companion_box.ymin,
-                    maximum=companion_box.ymax,
+                    minimum=companion_box.min.Y,
+                    maximum=companion_box.max.Y,
                 )
                 if not companion_width_segments or not companion_depth_segments:
                     continue
@@ -1904,131 +1561,71 @@ def _tile_fits(
     return fits or rotated_fits
 
 
-def _split_rendered_box(
-    rendered_box,
+def _split_rendered_part(
+    rendered_part: Part,
     *,
+    reference_bounding_box: BoundBox,
     split_width_positions_u: tuple[float, ...],
     split_depth_positions_u: tuple[float, ...],
     unit_width: int,
     unit_depth: int,
-):
+) -> dict[str, Part]:
+    """Clip a part along split planes measured on the reference footprint."""
     if not split_width_positions_u and not split_depth_positions_u:
-        return {"whole": rendered_box}
+        return {"whole": rendered_part}
 
-    import cadquery as cq
+    from print_models.gridfinity import box_between
 
-    bounding_box = rendered_box.val().BoundingBox()
     width_segments = _axis_segments(
-        minimum=bounding_box.xmin,
-        maximum=bounding_box.xmax,
+        minimum=reference_bounding_box.min.X,
+        maximum=reference_bounding_box.max.X,
         unit_count=unit_width,
         split_positions_u=split_width_positions_u,
     )
     depth_segments = _axis_segments(
-        minimum=bounding_box.ymin,
-        maximum=bounding_box.ymax,
+        minimum=reference_bounding_box.min.Y,
+        maximum=reference_bounding_box.max.Y,
         unit_count=unit_depth,
         split_positions_u=split_depth_positions_u,
     )
-
-    padding_mm = 2.0
-    z_size = bounding_box.zlen + 2 * padding_mm
-    z_center = bounding_box.zmin + bounding_box.zlen / 2.0
+    bounds = rendered_part.bounding_box()
+    z_range = (bounds.min.Z - 2.0, bounds.max.Z + 2.0)
     parts = {}
-
-    for width_index, (width_minimum, width_maximum) in enumerate(width_segments, start=1):
-        for depth_index, (depth_minimum, depth_maximum) in enumerate(
-            depth_segments,
-            start=1,
-        ):
-            cutter = (
-                cq.Workplane("XY")
-                .box(
-                    width_maximum - width_minimum,
-                    depth_maximum - depth_minimum,
-                    z_size,
-                )
-                .translate(
-                    (
-                        width_minimum + (width_maximum - width_minimum) / 2.0,
-                        depth_minimum + (depth_maximum - depth_minimum) / 2.0,
-                        z_center,
-                    )
-                )
-            )
+    for width_index, width_segment in enumerate(width_segments, start=1):
+        for depth_index, depth_segment in enumerate(depth_segments, start=1):
             part_name = _split_part_name(
                 width_index=width_index,
                 width_count=len(width_segments),
                 depth_index=depth_index,
                 depth_count=len(depth_segments),
             )
-            parts[part_name] = rendered_box.intersect(cutter)
-
+            parts[part_name] = rendered_part & box_between(width_segment, depth_segment, z_range)
     return parts
 
 
 def _split_rendered_lid(
-    rendered_lid,
+    rendered_lid: Part,
     *,
-    reference_bounding_box,
+    reference_bounding_box: BoundBox,
     split_width_positions_u: tuple[float, ...],
     split_depth_positions_u: tuple[float, ...],
     unit_width: int,
     unit_depth: int,
-):
-    if not split_width_positions_u and not split_depth_positions_u:
-        return {"whole": rendered_lid}
-
-    import cadquery as cq
-
-    bounding_box = rendered_lid.val().BoundingBox()
-    width_segments = _axis_segments(
-        minimum=reference_bounding_box.xmin,
-        maximum=reference_bounding_box.xmax,
-        unit_count=unit_width,
-        split_positions_u=split_width_positions_u,
+) -> dict[str, Part]:
+    parts = _split_rendered_part(
+        rendered_lid,
+        reference_bounding_box=reference_bounding_box,
+        split_width_positions_u=split_width_positions_u,
+        split_depth_positions_u=split_depth_positions_u,
+        unit_width=unit_width,
+        unit_depth=unit_depth,
     )
-    depth_segments = _axis_segments(
-        minimum=reference_bounding_box.ymin,
-        maximum=reference_bounding_box.ymax,
-        unit_count=unit_depth,
-        split_positions_u=split_depth_positions_u,
-    )
-    z_padding = 1.0
-    parts = {}
-    for width_index, (width_minimum, width_maximum) in enumerate(width_segments, start=1):
-        for depth_index, (depth_minimum, depth_maximum) in enumerate(
-            depth_segments,
-            start=1,
-        ):
-            cutter = (
-                cq.Workplane("XY")
-                .box(
-                    width_maximum - width_minimum,
-                    depth_maximum - depth_minimum,
-                    bounding_box.zlen + 2.0 * z_padding,
-                )
-                .translate(
-                    (
-                        (width_minimum + width_maximum) / 2.0,
-                        (depth_minimum + depth_maximum) / 2.0,
-                        bounding_box.zmin + bounding_box.zlen / 2.0,
-                    )
-                )
+    for part_name, part in parts.items():
+        if not part or not part.solids():
+            raise ValueError(
+                f"Gridfinity lid split {part_name} does not intersect the lid. "
+                "Move the split position farther from the footprint edge."
             )
-            part_name = _split_part_name(
-                width_index=width_index,
-                width_count=len(width_segments),
-                depth_index=depth_index,
-                depth_count=len(depth_segments),
-            )
-            part = rendered_lid.intersect(cutter)
-            if not part.solids().vals():
-                raise ValueError(
-                    f"Gridfinity lid split {part_name} does not intersect the lid. "
-                    "Move the split position farther from the footprint edge."
-                )
-            parts[part_name] = part
     return parts
 
 
