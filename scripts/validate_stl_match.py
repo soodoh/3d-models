@@ -17,6 +17,10 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial import cKDTree
 
+MAX_TRIANGLE_EDGE_MM = 2.0
+ON_SURFACE_MM = 1e-6
+MIN_TRIANGLE_AREA_MM2 = 1e-8
+
 
 @dataclass(frozen=True)
 class MeshStats:
@@ -62,12 +66,6 @@ def main() -> None:
         help="Surface samples per mesh for distance estimates. Defaults to 120000.",
     )
     parser.add_argument("--seed", type=int, default=7, help="Deterministic sample seed.")
-    parser.add_argument(
-        "--neighbors",
-        type=int,
-        default=48,
-        help="Nearest STL vertices to expand into candidate triangles per sample.",
-    )
     parser.add_argument("--json", type=Path, help="Optional path to write JSON report.")
     args = parser.parse_args()
 
@@ -76,7 +74,6 @@ def main() -> None:
         args.candidate,
         sample_count=args.samples,
         seed=args.seed,
-        neighbors=args.neighbors,
     )
     print_report(report)
 
@@ -91,7 +88,6 @@ def compare(
     *,
     sample_count: int,
     seed: int,
-    neighbors: int,
 ) -> PairReport:
     source_tris = read_stl_triangles(source)
     candidate_tris = read_stl_triangles(candidate)
@@ -100,10 +96,8 @@ def compare(
 
     source_points = sample_surface(source_tris, sample_count, seed=seed)
     candidate_points = sample_surface(candidate_tris, sample_count, seed=seed + 1)
-    # The default report uses symmetric dense surface sampling. For external, more rigorous
-    # point-to-mesh runs, use CloudCompare C2M or MeshLab/Metro as documented in docs/.
-    source_to_candidate_distances = cKDTree(candidate_points).query(source_points, k=1)[0]
-    candidate_to_source_distances = cKDTree(source_points).query(candidate_points, k=1)[0]
+    source_to_candidate_distances = points_to_mesh_distances(source_points, candidate_tris)
+    candidate_to_source_distances = points_to_mesh_distances(candidate_points, source_tris)
     symmetric_distances = np.concatenate(
         [source_to_candidate_distances, candidate_to_source_distances]
     )
@@ -158,8 +152,7 @@ def mesh_stats(triangles: np.ndarray) -> MeshStats:
     vertices = triangles.reshape((-1, 3))
     bbox_min = vertices.min(axis=0)
     bbox_max = vertices.max(axis=0)
-    cross = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
-    area = np.linalg.norm(cross, axis=1).sum() / 2.0
+    area = triangle_areas(triangles).sum()
     volume = abs(
         np.einsum("ij,ij->i", triangles[:, 0], np.cross(triangles[:, 1], triangles[:, 2])).sum()
         / 6.0
@@ -174,10 +167,14 @@ def mesh_stats(triangles: np.ndarray) -> MeshStats:
     )
 
 
+def triangle_areas(triangles: np.ndarray) -> np.ndarray:
+    cross = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
+    return np.linalg.norm(cross, axis=1) / 2.0
+
+
 def sample_surface(triangles: np.ndarray, sample_count: int, *, seed: int) -> np.ndarray:
     rng = np.random.default_rng(seed)
-    cross = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
-    areas = np.linalg.norm(cross, axis=1) / 2.0
+    areas = triangle_areas(triangles)
     probabilities = areas / areas.sum()
     indices = rng.choice(len(triangles), size=sample_count, p=probabilities)
     selected = triangles[indices]
@@ -196,31 +193,65 @@ def points_to_mesh_distances(
     points: np.ndarray,
     triangles: np.ndarray,
     *,
-    neighbors: int,
-    chunk_size: int = 2_000,
+    neighbors: int = 16,
+    chunk_size: int = 4_000,
 ) -> np.ndarray:
-    # Query nearby STL vertices, then test the triangles that contain those vertices. This is
-    # much closer to CloudCompare/MeshLab point-to-mesh logic than point-cloud-to-point-cloud
-    # sampling, while staying dependency-light for this CadQuery workspace.
-    vertices = triangles.reshape((-1, 3))
-    tree = cKDTree(vertices)
-    distances = np.empty(len(points), dtype=np.float64)
-    neighbor_count = min(neighbors, len(vertices))
+    """Return the distance from each point to the closest point on the mesh surface.
 
-    for start in range(0, len(points), chunk_size):
-        stop = min(start + chunk_size, len(points))
-        chunk = points[start:stop]
-        _, vertex_indices = tree.query(chunk, k=neighbor_count)
-        if neighbor_count == 1:
-            vertex_indices = vertex_indices[:, np.newaxis]
+    Long triangles are split first, so every triangle lies within a known reach of its centroid.
+    A point is finished once the closest unchecked centroid is too far away to improve its result.
+    """
+    pieces = split_long_triangles(triangles, MAX_TRIANGLE_EDGE_MM)
+    # Zero-area triangles add no surface and have no closest-point solution.
+    pieces = pieces[triangle_areas(pieces) > MIN_TRIANGLE_AREA_MM2]
+    centroids = pieces.mean(axis=1)
+    reach = float(np.linalg.norm(pieces - centroids[:, np.newaxis, :], axis=2).max())
+    tree = cKDTree(centroids)
+    distances = np.full(len(points), np.inf, dtype=np.float64)
+    pending = np.arange(len(points))
+    count = min(neighbors, len(pieces))
 
-        for offset, nearby_vertices in enumerate(vertex_indices):
-            triangle_indices = np.unique(nearby_vertices // 3)
-            candidate_triangles = triangles[triangle_indices][np.newaxis, :, :, :]
-            point = chunk[offset : offset + 1]
-            distances[start + offset] = point_triangle_distances(point, candidate_triangles).min()
+    while len(pending):
+        unfinished = []
+        chunk_length = max(1, chunk_size * neighbors // count)
+        for start in range(0, len(pending), chunk_length):
+            chunk = pending[start : start + chunk_length]
+            centroid_distances, indices = tree.query(points[chunk], k=count)
+            centroid_distances = centroid_distances.reshape(len(chunk), count)
+            nearby = pieces[indices.reshape(len(chunk), count)]
+            best = point_triangle_distances(points[chunk], nearby).min(axis=1)
+            distances[chunk] = best
+            limit = best + reach
+            unfinished.append(chunk[(best > ON_SURFACE_MM) & (centroid_distances[:, -1] < limit)])
+        if count == len(pieces):
+            break
+        pending = np.concatenate(unfinished)
+        count = min(count * 4, len(pieces))
 
     return distances
+
+
+def split_long_triangles(triangles: np.ndarray, max_edge: float) -> np.ndarray:
+    """Halve triangles across their longest edge until no edge exceeds ``max_edge``."""
+    finished = []
+    while len(triangles):
+        lengths = np.linalg.norm(np.roll(triangles, -1, axis=1) - triangles, axis=2)
+        longest = lengths.argmax(axis=1)
+        too_long = lengths.max(axis=1) > max_edge
+        finished.append(triangles[~too_long])
+        triangles, longest = triangles[too_long], longest[too_long]
+        rows = np.arange(len(triangles))
+        first = triangles[rows, longest]
+        second = triangles[rows, (longest + 1) % 3]
+        opposite = triangles[rows, (longest + 2) % 3]
+        middle = (first + second) / 2.0
+        triangles = np.concatenate(
+            [
+                np.stack([first, middle, opposite], axis=1),
+                np.stack([middle, second, opposite], axis=1),
+            ]
+        )
+    return np.concatenate(finished)
 
 
 def point_triangle_distances(points: np.ndarray, triangles: np.ndarray) -> np.ndarray:
