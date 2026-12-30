@@ -12,7 +12,7 @@ dependencies = [
   "build123d>=0.15,<0.16",
   "cadquery>=2.5,<3",
   "cqgridfinity>=0.5.7,<0.6",
-  "pillow>=10,<13",
+  "pillow>=13,<14",
 ]
 
 [dependency-groups]
