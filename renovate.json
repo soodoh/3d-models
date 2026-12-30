@@ -7,8 +7,21 @@
   "automerge": true,
   "automergeType": "pr",
   "automergeStrategy": "squash",
-  "platformAutomerge": true,
+  "platformAutomerge": false,
   "rebaseWhen": "behind-base-branch",
   "semanticCommits": "enabled",
-  "semanticCommitScope": "deps"
+  "semanticCommitScope": "deps",
+  "packageRules": [
+    {
+      "description": "Python is limited by the CAD kernel wheels, so upgrade it by hand",
+      "matchPackageNames": ["python"],
+      "enabled": false
+    },
+    {
+      "description": "CAD libraries can change model geometry, so review these updates",
+      "matchPackageNames": ["cadquery", "cadquery-ocp", "cqgridfinity", "cqkit"],
+      "groupName": "CAD libraries",
+      "automerge": false
+    }
+  ]
 }
