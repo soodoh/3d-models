@@ -114,10 +114,10 @@ Model conventions:
 
 ## Included models
 
-- `dutch_blitz_storage_box`: editable CadQuery rebuild for Dutch Blitz card storage box
+- `dutch_blitz_storage_box`: editable rebuild for Dutch Blitz card storage box
   lid/container variants.
-- `five_crowns_storage_box`: editable CadQuery rebuild for a Five Crowns sliding deck box.
-- `monopoly_deal_storage_box`: editable CadQuery rebuild for a Monopoly Deal sliding deck box.
+- `five_crowns_storage_box`: editable rebuild for a Five Crowns sliding deck box.
+- `monopoly_deal_storage_box`: editable rebuild for a Monopoly Deal sliding deck box.
 - `gridfinity_box`: Gridfinity storage box with an optional stacking lip
   (`stackable_lip=false` to remove it) or an opt-in matching dovetail lid
   (`lid_style=ziplock|wrap`), no magnet/screw holes, optional 0.4 mm raised `lid_text`,

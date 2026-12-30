@@ -1,10 +1,14 @@
-"""Shared CadQuery primitives for sliding dovetail panels."""
+"""Shared build123d primitives for sliding dovetail panels."""
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from build123d import Part
+
 
 def trapezoidal_panel(
-    cq,
     *,
     length: float,
     bottom_width: float,
@@ -12,8 +16,10 @@ def trapezoidal_panel(
     side_inset: float,
     extrusion_axis: str,
     front_inset: float = 0.0,
-):
+) -> Part:
     """Build a panel whose top narrows at the sides and optionally at the front."""
+    from build123d import Plane, Polygon, Pos, Rectangle, extrude, loft
+
     top_width = bottom_width - side_inset * 2.0
     top_length = length - front_inset
     if length <= 0 or bottom_width <= 0 or height <= 0:
@@ -25,31 +31,21 @@ def trapezoidal_panel(
     if extrusion_axis not in {"x", "y"}:
         raise ValueError("extrusion_axis must be 'x' or 'y'.")
 
-    # Preserve the original prism path exactly for existing callers.
     if front_inset == 0:
-        profile = [
+        profile = Polygon(
             (-bottom_width / 2.0, 0.0),
             (bottom_width / 2.0, 0.0),
             (top_width / 2.0, height),
             (-top_width / 2.0, height),
-        ]
-        workplane = cq.Workplane("YZ" if extrusion_axis == "x" else "XZ")
-        return workplane.polyline(profile).close().extrude(length / 2.0, both=True)
+            align=None,
+        )
+        plane = Plane.YZ if extrusion_axis == "x" else Plane.XZ
+        return extrude(plane * profile, amount=length / 2.0, both=True)
 
     if extrusion_axis == "x":
-        return (
-            cq.Workplane("XY")
-            .rect(length, bottom_width)
-            .workplane(offset=height)
-            .center(front_inset / 2.0, 0.0)
-            .rect(top_length, top_width)
-            .loft(combine=True)
-        )
-    return (
-        cq.Workplane("XY")
-        .rect(bottom_width, length)
-        .workplane(offset=height)
-        .center(0.0, front_inset / 2.0)
-        .rect(top_width, top_length)
-        .loft(combine=True)
-    )
+        bottom = Rectangle(length, bottom_width)
+        top = Pos(front_inset / 2.0, 0.0, height) * Rectangle(top_length, top_width)
+    else:
+        bottom = Rectangle(bottom_width, length)
+        top = Pos(0.0, front_inset / 2.0, height) * Rectangle(top_width, top_length)
+    return loft((bottom, top))

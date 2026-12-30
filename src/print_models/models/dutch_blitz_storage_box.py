@@ -5,10 +5,17 @@ from __future__ import annotations
 from collections.abc import Mapping
 from importlib.resources import files
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from print_models.dovetail import trapezoidal_panel
+from print_models.dxf import extrude_dxf
+from print_models.models._sliding_deck_box import track_edge_points
+
+if TYPE_CHECKING:
+    from build123d import Part
 
 NAME = "dutch_blitz_storage_box"
+CAD_LIBRARY = "build123d"
 DESCRIPTION = (
     "Compact four-deck Dutch Blitz storage box with shared ribs, sliding locking lid, "
     "and engraved branding."
@@ -55,6 +62,12 @@ PRINT_NOTES = (
     "increase it for a looser sliding fit or decrease it for a tighter lid."
 )
 
+_LOGO_FILE = "dutch_blitz_title_from_124738.dxf"
+# Width of the DXF title, which is one unit tall.
+_LOGO_ASPECT = 1.133492252681764
+_SLOGAN_LINES = ("A Vonderful", "Goot Game!")
+_SLOGAN_LINE_SPACING = 0.85
+
 _PART_ALIASES = {
     "all": "all",
     "box": "container",
@@ -91,10 +104,8 @@ def build(
     divider_count: int = 4,
     divider_thickness: float = 1.6,
     divider_height: float = 70.4,
-) -> Mapping[str, object]:
+) -> Mapping[str, Part]:
     """Build one or both compact parametric parts."""
-    import cadquery as cq
-
     normalized_part = _normalize_part(part)
     _validate_dimensions(
         card_length=card_length,
@@ -117,10 +128,9 @@ def build(
     outer_depth = card_width + 2.0 * wall_thickness
     outer_height = bottom_thickness + card_length + card_length_clearance + lid_thickness
 
-    results: dict[str, object] = {}
+    results: dict[str, Part] = {}
     if normalized_part in {"all", "container"}:
         results["container"] = _build_container(
-            cq=cq,
             outer_width=outer_width,
             outer_depth=outer_depth,
             outer_height=outer_height,
@@ -144,7 +154,6 @@ def build(
 
     if normalized_part in {"all", "lid"}:
         results["lid"] = _build_lid(
-            cq=cq,
             outer_width=outer_width,
             outer_depth=outer_depth,
             wall_thickness=wall_thickness,
@@ -225,7 +234,6 @@ def _validate_dimensions(
 
 def _build_container(
     *,
-    cq,
     outer_width: float,
     outer_depth: float,
     outer_height: float,
@@ -245,88 +253,71 @@ def _build_container(
     divider_count: int,
     divider_thickness: float,
     divider_height: float,
-):
-    body = _rounded_prism(cq, outer_width, outer_depth, outer_height, corner_radius)
-    body = body.cut(
-        _upper_opening_cut(
-            cq=cq,
-            width=interior_width,
-            depth=card_width,
-            z_min=bottom_thickness,
-            z_max=outer_height + 1.0,
-        )
+) -> Part:
+    from build123d import SkipClean
+
+    from print_models.gridfinity import block, box_between
+
+    body = _rounded_prism(outer_width, outer_depth, outer_height, corner_radius)
+    body -= block(
+        (interior_width, card_width), bottom_thickness, outer_height + 1.0 - bottom_thickness
     )
 
-    rib_height = divider_height - bottom_thickness
-    first_rib_x = -interior_width / 2.0 + deck_thickness + divider_thickness / 2.0
-    for index in range(divider_count - 1):
-        center_x = first_rib_x + index * (deck_thickness + divider_thickness)
-        rib = (
-            cq.Workplane("XY")
-            .box(divider_thickness, card_width, rib_height)
-            .translate((center_x, 0.0, bottom_thickness + rib_height / 2.0))
+    first_rib_x = -interior_width / 2.0 + deck_thickness
+    rib_pitch = deck_thickness + divider_thickness
+    body += [
+        box_between(
+            (rib_x, rib_x + divider_thickness),
+            (-card_width / 2.0, card_width / 2.0),
+            (bottom_thickness, divider_height),
         )
-        body = body.union(rib)
+        for rib_x in (first_rib_x + index * rib_pitch for index in range(divider_count - 1))
+    ]
 
-    if side_logo_depth > 0 and side_logo_size > 0:
-        body = _engrave_container_side_logos(
-            cq=cq,
-            body=body,
-            outer_depth=outer_depth,
-            outer_height=outer_height,
-            height=side_logo_size,
-            width=side_logo_width,
-            depth=side_logo_depth,
-        )
-
+    z_center = outer_height / 2.0
     if slogan_depth > 0 and slogan_size > 0:
-        body = _engrave_container_short_side_slogans(
-            cq=cq,
-            body=body,
-            outer_width=outer_width,
-            outer_height=outer_height,
-            size=slogan_size,
-            depth=slogan_depth,
-        )
+        for side in (1.0, -1.0):
+            body -= _short_side_slogan_cutter(
+                side=side,
+                x=outer_width / 2.0,
+                z_center=z_center,
+                size=slogan_size,
+                depth=slogan_depth,
+            )
 
     if click_feature:
         track_z = outer_height - lid_thickness - 0.2
-        body = body.cut(
-            _front_dovetail_track_cuts(
-                cq=cq,
-                outer_width=outer_width,
-                outer_depth=outer_depth,
-                wall_thickness=wall_thickness,
-                outer_height=outer_height,
-                track_z=track_z,
-            )
-        )
-        body = body.cut(
-            _front_lid_track_cut(
-                cq=cq,
-                outer_width=outer_width,
-                outer_depth=outer_depth,
-                wall_thickness=wall_thickness,
-                outer_height=outer_height,
-                track_z=track_z,
-            )
-        )
-        body = body.union(
-            _top_click_features(
-                cq=cq,
-                outer_width=outer_width,
-                outer_depth=outer_depth,
-                wall_thickness=wall_thickness,
-                track_z=track_z,
-            )
-        )
+        track_dimensions = {
+            "outer_width": outer_width,
+            "outer_depth": outer_depth,
+            "wall_thickness": wall_thickness,
+            "track_z": track_z,
+        }
+        body -= _front_dovetail_track_cuts(**track_dimensions, outer_height=outer_height)
+        body -= _front_lid_track_cut(**track_dimensions, outer_height=outer_height)
+        body += _top_click_features(**track_dimensions)
 
-    return body.clean()
+    if side_logo_depth > 0 and side_logo_size > 0:
+        # Cleaning up after this cut would be very slow, so it comes last and skips that step.
+        with SkipClean():
+            body -= [
+                region
+                for side in (1.0, -1.0)
+                for region in _side_logo_cutter(
+                    side=side,
+                    y=outer_depth / 2.0,
+                    z_center=z_center,
+                    height=side_logo_size,
+                    width=side_logo_width,
+                    depth=side_logo_depth,
+                )
+            ]
+
+    return body
 
 
 def _build_lid(
     *,
-    cq,
     outer_width: float,
     outer_depth: float,
     wall_thickness: float,
@@ -340,48 +331,41 @@ def _build_lid(
     handle_slot: bool,
     handle_slot_depth: float,
     click_feature: bool,
-):
+) -> Part:
+    from build123d import Axis, Pos, SkipClean, SlotOverall, chamfer, extrude
+
     lid_width = outer_width - lid_fit_clearance * 2.0
     lid_depth = outer_depth - lid_depth_fit_clearance * 2.0
-    lid = _lid_dovetail_blank(cq, lid_width, lid_depth, lid_thickness)
+    lid = _lid_dovetail_blank(lid_width, lid_depth, lid_thickness)
 
     if lid_edge_chamfer > 0:
-        try:
-            lid = lid.edges("|X").chamfer(min(lid_edge_chamfer, lid_thickness / 3.0))
-        except Exception:
-            pass
-
-    if logo_depth > 0 and logo_size > 0:
-        lid = _engrave_lid_text(
-            cq=cq,
-            lid=lid,
-            lid_thickness=lid_thickness,
-            size=logo_size,
-            width=logo_width,
-            depth=logo_depth,
-        )
+        lid = chamfer(lid.edges().filter_by(Axis.X), min(lid_edge_chamfer, lid_thickness / 3.0))
 
     if handle_slot and handle_slot_depth > 0:
-        slot_center_y = -lid_depth / 2.0 + 7.0
-        lid = (
-            lid.faces(">Z")
-            .workplane()
-            .center(0.0, slot_center_y)
-            .slot2D(25.0, 5.0)
-            .cutBlind(-min(handle_slot_depth, lid_thickness - 0.4))
+        lid -= extrude(
+            Pos(0.0, -lid_depth / 2.0 + 7.0, lid_thickness) * SlotOverall(25.0, 5.0),
+            amount=-min(handle_slot_depth, lid_thickness - 0.4),
         )
 
     if click_feature:
         groove_center_y = -lid_depth / 2.0 + wall_thickness / 2.0
-        groove = cq.Workplane("XY").center(0.0, groove_center_y).slot2D(10.2, 2.0).extrude(0.8)
-        lid = lid.cut(groove)
+        lid -= extrude(Pos(0.0, groove_center_y, 0.0) * SlotOverall(10.2, 2.0), amount=0.8)
 
-    return lid.clean()
+    if logo_depth > 0 and logo_size > 0:
+        # Cleaning up after this cut would be very slow, so it comes last and skips that step.
+        with SkipClean():
+            lid -= [
+                Pos(0.0, 0.0, lid_thickness) * region
+                for region in extrude_dxf(
+                    _logo_path(), amount=-logo_depth, **_logo_scale(logo_size, logo_width)
+                )
+            ]
+
+    return lid
 
 
-def _lid_dovetail_blank(cq, width: float, bottom_depth: float, height: float):
+def _lid_dovetail_blank(width: float, bottom_depth: float, height: float) -> Part:
     return trapezoidal_panel(
-        cq,
         length=bottom_depth,
         bottom_width=width,
         height=height,
@@ -390,311 +374,135 @@ def _lid_dovetail_blank(cq, width: float, bottom_depth: float, height: float):
     )
 
 
-def _rounded_prism(cq, width: float, depth: float, height: float, radius: float):
-    prism = cq.Workplane("XY").rect(width, depth).extrude(height)
+def _rounded_prism(width: float, depth: float, height: float, radius: float) -> Part:
+    from build123d import Rectangle, RectangleRounded, extrude
 
-    if radius > 0:
-        prism = prism.edges("|Z").fillet(radius)
-
-    return prism
-
-
-def _upper_opening_cut(cq, width: float, depth: float, z_min: float, z_max: float):
-    height = z_max - z_min
-    return cq.Workplane("XY").rect(width, depth).extrude(height).translate((0.0, 0.0, z_min))
+    outline = RectangleRounded(width, depth, radius) if radius > 0 else Rectangle(width, depth)
+    return extrude(outline, amount=height)
 
 
 def _front_dovetail_track_cuts(
     *,
-    cq,
     outer_width: float,
     outer_depth: float,
     wall_thickness: float,
     outer_height: float,
     track_z: float,
-):
-    groove_bottom_z = track_z - 0.5
-    groove_inner_x = outer_width / 2.0 - wall_thickness
-    groove_outer_x = outer_width / 2.0 - 1.705694
-    positive_profile = [
-        (groove_inner_x, groove_bottom_z),
-        (groove_inner_x + 0.007, groove_bottom_z + 0.077),
-        (groove_inner_x + 0.03, groove_bottom_z + 0.171),
-        (groove_inner_x + 0.067, groove_bottom_z + 0.25),
-        (groove_inner_x + 0.117, groove_bottom_z + 0.322),
-        (groove_inner_x + 0.179, groove_bottom_z + 0.383),
-        (groove_inner_x + 0.25, groove_bottom_z + 0.433),
-        (groove_inner_x + 0.329, groove_bottom_z + 0.47),
-        (groove_inner_x + 0.414, groove_bottom_z + 0.493),
-        (groove_inner_x + 0.5, track_z),
-        (groove_outer_x, track_z),
-        (groove_inner_x, outer_height),
+) -> list[Part]:
+    from build123d import Plane, Polygon, Pos, extrude
+
+    inner_x = outer_width / 2.0 - wall_thickness
+    profile = [
+        *track_edge_points(inner_x, track_z),
+        (outer_width / 2.0 - 1.705694, track_z),
+        (inner_x, outer_height),
     ]
-    negative_profile = [(-x, z) for x, z in positive_profile]
-    track_length = outer_depth - wall_thickness
-    track_center_y = -wall_thickness / 2.0
-    positive_cut = (
-        cq.Workplane("XZ")
-        .polyline(positive_profile)
-        .close()
-        .extrude(track_length / 2.0, both=True)
-        .translate((0.0, track_center_y, 0.0))
-    )
-    negative_cut = (
-        cq.Workplane("XZ")
-        .polyline(negative_profile)
-        .close()
-        .extrude(track_length / 2.0, both=True)
-        .translate((0.0, track_center_y, 0.0))
-    )
-    return positive_cut.union(negative_cut)
+    return [
+        Pos(0.0, -wall_thickness / 2.0, 0.0)
+        * extrude(
+            Plane.XZ * Polygon(*((side * x, z) for x, z in profile), align=None),
+            amount=(outer_depth - wall_thickness) / 2.0,
+            both=True,
+        )
+        for side in (-1.0, 1.0)
+    ]
 
 
 def _front_lid_track_cut(
     *,
-    cq,
     outer_width: float,
     outer_depth: float,
     wall_thickness: float,
     outer_height: float,
     track_z: float,
-):
-    cut_width = outer_width - (2.0 * wall_thickness - 1.0)
-    cut_depth = wall_thickness + 2.72
-    cut_height = outer_height - track_z + 0.5
-    return (
-        cq.Workplane("XY")
-        .box(cut_width, cut_depth, cut_height)
-        .translate(
-            (
-                0.0,
-                -outer_depth / 2.0 + wall_thickness / 2.0,
-                track_z + cut_height / 2.0,
-            )
-        )
-    )
+) -> Part:
+    from build123d import Pos
+
+    from print_models.gridfinity import block
+
+    size = (outer_width - (2.0 * wall_thickness - 1.0), wall_thickness + 2.72)
+    center_y = -outer_depth / 2.0 + wall_thickness / 2.0
+    return Pos(0.0, center_y, 0.0) * block(size, track_z, outer_height - track_z + 0.5)
 
 
 def _top_click_features(
     *,
-    cq,
     outer_width: float,
     outer_depth: float,
     wall_thickness: float,
     track_z: float,
-):
-    track_center_y = -outer_depth / 2.0 + wall_thickness / 2.0
+) -> list[Part]:
+    from build123d import Axis, Pos, SlotOverall, extrude, fillet
+
+    from print_models.gridfinity import block
+
     frame_outer_width = outer_width - 3.411388
     frame_inner_width = outer_width - (2.0 * wall_thickness - 1.0)
-    side_strip_width = (frame_outer_width - frame_inner_width) / 2.0
-    side_strip_center_offset = frame_inner_width / 2.0 + side_strip_width / 2.0
-    positive_side_strip = (
-        cq.Workplane("XY")
-        .box(side_strip_width, outer_depth, 0.2)
-        .translate((side_strip_center_offset, 0.0, track_z - 0.1))
-    )
-    negative_side_strip = (
-        cq.Workplane("XY")
-        .box(side_strip_width, outer_depth, 0.2)
-        .translate((-side_strip_center_offset, 0.0, track_z - 0.1))
-    )
-    track_floor = positive_side_strip.union(negative_side_strip)
+    strip_width = (frame_outer_width - frame_inner_width) / 2.0
+    strip_x = frame_inner_width / 2.0 + strip_width / 2.0
+    strip = block((strip_width, outer_depth), track_z - 0.2, 0.2)
 
-    lug = (
-        cq.Workplane("XY", origin=(0.0, 0.0, track_z))
-        .center(0.0, track_center_y)
-        .slot2D(10.0, 2.0)
-        .extrude(0.6)
-    )
-    try:
-        lug = lug.edges(">Z").fillet(0.5)
-    except Exception:
-        pass
-
-    return track_floor.union(lug)
-
-
-def _engrave_container_side_logos(
-    *,
-    cq,
-    body,
-    outer_depth: float,
-    outer_height: float,
-    height: float,
-    width: float,
-    depth: float,
-):
-    z_center = outer_height / 2.0
-    front = _side_logo_cutter(
-        cq=cq,
-        y=outer_depth / 2.0,
-        z_center=z_center,
-        height=height,
-        width=width,
-        depth=depth,
-        front=True,
-    )
-    back = _side_logo_cutter(
-        cq=cq,
-        y=-outer_depth / 2.0,
-        z_center=z_center,
-        height=height,
-        width=width,
-        depth=depth,
-        front=False,
-    )
-    return body.cut(front).cut(back)
+    lug_y = -outer_depth / 2.0 + wall_thickness / 2.0
+    lug = extrude(Pos(0.0, lug_y, track_z) * SlotOverall(10.0, 2.0), amount=0.6)
+    lug = fillet(lug.faces().sort_by(Axis.Z)[-1].edges(), 0.5)
+    return [*(Pos(side * strip_x, 0.0, 0.0) * strip for side in (-1.0, 1.0)), lug]
 
 
 def _side_logo_cutter(
-    *,
-    cq,
-    y: float,
-    z_center: float,
-    height: float,
-    width: float,
-    depth: float,
-    front: bool,
-):
-    overshoot = 0.05
-    shape = _title_logo_shape(cq, height=height, width=width, depth=depth + overshoot)
-    if front:
-        shape = shape.mirror("YZ")
-        angle = 90.0
-        y_offset = overshoot
-    else:
-        shape = shape.mirror("XZ")
-        angle = -90.0
-        y_offset = -overshoot
-    shape = shape.rotate((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), angle)
-    shape = shape.translate((0.0, y + y_offset, z_center))
-    return cq.Workplane("XY").add(shape)
+    *, side: float, y: float, z_center: float, height: float, width: float, depth: float
+) -> list[Part]:
+    """Build the title for the outside of the back (``side`` 1) or front (``side`` -1) wall."""
+    from build123d import Plane
 
-
-def _title_logo_shape(cq, *, height: float, width: float, depth: float):
-    dxf_path = files("print_models.assets.logos").joinpath("dutch_blitz_title_from_124738.dxf")
-    workplane = cq.importers.importDXF(str(dxf_path))
-    shape = workplane.wires().toPending().extrude(depth).val()
-    logo_aspect = 1.133492252681764
-    x_scale = width / logo_aspect
-    return shape.transformGeometry(cq.Matrix([[x_scale, 0, 0, 0], [0, height, 0, 0], [0, 0, 1, 0]]))
-
-
-def _engrave_container_short_side_slogans(
-    *,
-    cq,
-    body,
-    outer_width: float,
-    outer_height: float,
-    size: float,
-    depth: float,
-):
-    z_center = outer_height / 2.0
-    right = _short_side_slogan_cutter(
-        cq=cq,
-        x=outer_width / 2.0,
-        z_center=z_center,
-        size=size,
-        depth=depth,
-        right=True,
+    # The title starts on the wall's surface and reads left to right when facing it.
+    wall = Plane(
+        origin=(0.0, side * y, z_center),
+        x_dir=(-side, 0.0, 0.0),
+        z_dir=(0.0, side, 0.0),
     )
-    left = _short_side_slogan_cutter(
-        cq=cq,
-        x=-outer_width / 2.0,
-        z_center=z_center,
-        size=size,
-        depth=depth,
-        right=False,
-    )
-    return body.cut(right).cut(left)
+    return [
+        wall * region
+        for region in extrude_dxf(_logo_path(), amount=-depth, **_logo_scale(height, width))
+    ]
+
+
+def _logo_path() -> Path:
+    return Path(str(files("print_models.assets.logos").joinpath(_LOGO_FILE)))
+
+
+def _logo_scale(height: float, width: float) -> dict[str, float]:
+    return {"x_scale": width / _LOGO_ASPECT, "y_scale": height}
 
 
 def _short_side_slogan_cutter(
-    *,
-    cq,
-    x: float,
-    z_center: float,
-    size: float,
-    depth: float,
-    right: bool,
-):
-    distance = -depth if right else depth
-    cutter = _text_block(
-        cq=cq,
-        plane="YZ",
-        origin=(x, 0.0, z_center),
-        text="A Vonderful\nGoot Game!",
-        size=size,
-        distance=distance,
-        font="Fraunces",
-        kind="bold",
-        line_spacing_factor=0.85,
+    *, side: float, x: float, z_center: float, size: float, depth: float
+) -> list[Part]:
+    """Build the slogan for the outside of the right (``side`` 1) or left (``side`` -1) wall."""
+    from build123d import FontStyle, Plane, Pos, Text, extrude
+
+    wall = Plane(
+        origin=(side * x, 0.0, z_center),
+        x_dir=(0.0, side, 0.0),
+        z_dir=(side, 0.0, 0.0),
     )
-    if right:
-        return cutter
-    return cutter.mirror("XZ")
+    line_spacing = size * _SLOGAN_LINE_SPACING
+    first_line_y = line_spacing * (len(_SLOGAN_LINES) - 1) / 2.0
+    return [
+        extrude(
+            wall
+            * Pos(0.0, first_line_y - index * line_spacing)
+            * Text(
+                line,
+                size,
+                font_path=str(_slogan_font_path()),
+                font_style=FontStyle.BOLD,
+                align=None,
+            ),
+            amount=-depth,
+        )
+        for index, line in enumerate(_SLOGAN_LINES)
+    ]
 
 
-def _text_block(
-    cq,
-    plane: str,
-    origin: tuple[float, float, float],
-    text: str,
-    size: float,
-    distance: float,
-    font: str,
-    kind: str,
-    line_spacing_factor: float,
-):
-    lines = [line.strip() for line in text.replace("/", "\n").splitlines() if line.strip()]
-    if not lines:
-        return cq.Workplane(plane, origin=origin)
-
-    line_spacing = size * line_spacing_factor
-    total_height = line_spacing * (len(lines) - 1)
-    result = None
-    text_options = _text_options(font, kind)
-
-    for index, line in enumerate(lines):
-        y_offset = total_height / 2.0 - index * line_spacing
-        if plane == "XY":
-            workplane_origin = (origin[0], origin[1] + y_offset, origin[2])
-        else:
-            workplane_origin = origin
-        workplane = cq.Workplane(plane, origin=workplane_origin)
-        if plane in {"XZ", "YZ"}:
-            workplane = workplane.center(0.0, y_offset)
-        text_shape = workplane.text(line, size, distance, combine=False, **text_options)
-        result = text_shape if result is None else result.union(text_shape)
-
-    return result
-
-
-def _text_options(font: str, kind: str) -> dict[str, str]:
-    font_path = _logo_font_path(font)
-    options = {"font": font, "kind": kind}
-    if font_path is not None:
-        options["fontPath"] = str(font_path)
-    return options
-
-
-def _logo_font_path(font: str) -> Path | None:
-    if font == "Fraunces":
-        return Path(str(files("print_models.assets.fonts").joinpath("Fraunces144pt-Black.otf")))
-
-    return None
-
-
-def _engrave_lid_text(
-    *,
-    cq,
-    lid,
-    lid_thickness: float,
-    size: float,
-    width: float,
-    depth: float,
-):
-    cutter_shape = _title_logo_shape(cq, height=size, width=width, depth=depth)
-    cutter_shape = cutter_shape.translate((0.0, 0.0, lid_thickness - depth))
-    cutter = cq.Workplane("XY").add(cutter_shape)
-    return lid.cut(cutter)
+def _slogan_font_path() -> Path:
+    return Path(str(files("print_models.assets.fonts").joinpath("Fraunces144pt-Black.otf")))
