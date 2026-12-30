@@ -12,6 +12,8 @@ MODEL_MODULES = (
     "print_models.models.ratchet_toothpaste_tube_squeezer",
     "print_models.models.oxo_ice_cream_scoop_trigger_keeper",
     "print_models.models.platypus_quickdraw_backflush_adapter",
+    "print_models.models.charybdis_trackball_mount",
+    "print_models.models.charybdis_nano_case",
     "print_models.models.gridfinity_box",
     "print_models.models.gridfinity_irregular_box",
     "print_models.models.gridfinity_sloped_tray",
