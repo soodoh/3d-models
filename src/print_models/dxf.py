@@ -1,77 +1,82 @@
-"""Shared helpers for deterministic extrusion of fixed DXF regions."""
+"""Shared helpers for turning DXF line art into build123d faces."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-DxfRegion = tuple[int, tuple[int, ...]]
+if TYPE_CHECKING:
+    from build123d import Face, Part
+
+OUTLINE_TOLERANCE_MM = 1e-6
 
 
-def extrude_dxf_regions(
-    cq,
-    *,
-    path: Path,
-    height: float,
-    regions: Sequence[DxfRegion],
-):
-    """Extrude explicitly grouped DXF wires into valid solids.
+def dxf_faces(path: Path, *, x_scale: float = 1.0, y_scale: float = 1.0) -> list[Face]:
+    """Read the closed outlines in a DXF file as filled faces.
 
-    Fixed logo assets can contain nested islands that CadQuery cannot infer from a flat
-    ``wires().toPending()`` selection. Each region identifies one outer wire and its hole
-    wires; nested islands are represented as their own regions.
+    An outline inside another one is a hole, an outline inside that hole is a separate island, and
+    so on.
     """
-    if height <= 0:
-        raise ValueError("DXF extrusion height must be positive.")
-    if not regions:
-        raise ValueError("DXF extrusion requires at least one region.")
+    from build123d import Edge, Face, GeomType, Wire, import_dxf
 
-    wires = cq.importers.importDXF(str(path)).wires().vals()
-    wire_count = len(wires)
-    used_indices = [
-        index for outer_index, hole_indices in regions for index in (outer_index, *hole_indices)
+    if x_scale <= 0 or y_scale <= 0:
+        raise ValueError("DXF scale factors must be positive.")
+
+    segments = []
+    for edge in (edge for shape in import_dxf(path) for edge in shape.edges()):
+        if edge.geom_type != GeomType.LINE:
+            raise ValueError(f"{path.name} contains curves; only straight segments are supported.")
+        segments.append(
+            Edge.make_line(
+                *((point.X * x_scale, point.Y * y_scale) for point in (edge @ 0, edge @ 1))
+            )
+        )
+    outlines = Wire.combine(segments, OUTLINE_TOLERANCE_MM)
+    if not outlines:
+        raise ValueError(f"{path.name} contains no outlines.")
+    if not all(outline.is_closed for outline in outlines):
+        raise ValueError(f"{path.name} contains an open outline.")
+
+    filled = [Face(outline) for outline in outlines]
+    boxes = [outline.bounding_box() for outline in outlines]
+    containers = [
+        {
+            other
+            for other, face in enumerate(filled)
+            if other != index
+            and boxes[index].within(boxes[other])
+            and face.is_inside(outline.vertices()[0])
+        }
+        for index, outline in enumerate(outlines)
     ]
-    if len(used_indices) != len(set(used_indices)):
-        raise ValueError(f"DXF region map for {path.name} repeats a wire index.")
-    if any(index < 0 or index >= wire_count for index in used_indices):
-        raise ValueError(
-            f"DXF region map for {path.name} references a missing wire; "
-            f"asset contains {wire_count} wires."
+    return [
+        Face(
+            outline,
+            [
+                outlines[hole]
+                for hole, around in enumerate(containers)
+                if index in around and len(around) == len(containers[index]) + 1
+            ],
         )
-    if set(used_indices) != set(range(wire_count)):
-        raise ValueError(
-            f"DXF region map for {path.name} does not account for all {wire_count} wires."
-        )
-
-    solids = []
-    for outer_index, hole_indices in regions:
-        face = cq.Face.makeFromWires(
-            wires[outer_index],
-            [wires[index] for index in hole_indices],
-        )
-        if not face.isValid():
-            raise ValueError(
-                f"DXF region beginning with wire {outer_index} in {path.name} is invalid."
-            )
-        solid = cq.Workplane("XY").newObject([face]).extrude(height).val()
-        if not solid.isValid():
-            raise ValueError(
-                f"DXF region beginning with wire {outer_index} in {path.name} "
-                "did not extrude to a valid solid."
-            )
-        solids.append(solid)
-
-    compound = cq.Compound.makeCompound(solids)
-    return cq.Workplane("XY").newObject([compound])
+        for index, outline in enumerate(outlines)
+        if len(containers[index]) % 2 == 0
+    ]
 
 
-def union_dxf_regions(cq, *, base, regions):
-    """Union every disconnected DXF region into a supporting base."""
-    solids = regions.solids().vals()
-    if not solids:
-        raise ValueError("DXF region union requires at least one solid.")
+def extrude_dxf(
+    path: Path, *, amount: float, x_scale: float = 1.0, y_scale: float = 1.0
+) -> list[Part]:
+    """Extrude every filled region in a DXF file from Z=0, downward if the amount is negative.
 
-    result = base
-    for solid in solids:
-        result = result.union(cq.Workplane("XY").newObject([solid]))
-    return result
+    Start engraved logos exactly on the surface they cut; the CAD kernel is about ten times slower
+    when a detailed cutter sticks out of the part.
+    """
+    from build123d import extrude
+
+    if amount == 0:
+        raise ValueError("DXF extrusion amount must not be zero.")
+    # Cleaning detailed logos is very slow and does not change their shape.
+    return [
+        extrude(face, amount=amount, dir=(0.0, 0.0, 1.0), clean=False)
+        for face in dxf_faces(path, x_scale=x_scale, y_scale=y_scale)
+    ]

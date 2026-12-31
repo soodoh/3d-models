@@ -52,6 +52,7 @@ MODEL=gridfinity_shims
 - `src/print_models/cli.py`: model description, parameter parsing, and export behavior.
 - `preview.py`: geometry inspection, preview rendering, and export helper.
 - `src/print_models/gridfinity.py`: Gridfinity bins, filled decks, and baseplates in build123d.
+- `src/print_models/dxf.py`: extrudes DXF logos, including nested holes and islands.
 - `src/print_models/shapes.py`: measuring, exporting, and drawing results from either CAD library.
 - `tests/`: `unittest` tests, including geometry-policy coverage.
 - `tests_build123d/`: tests for build123d code, run as a separate process.
