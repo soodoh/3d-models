@@ -145,19 +145,25 @@ def gridfinity_bin(
     if obstacles:
         cavity = cavity - obstacles
     if round_interior:
-        cavity = _round_cavity(cavity, wall, fill_z, scoops=scoops, dividers=bool(walls))
+        cavity = _round_cavity(cavity, wall, fill_z, lip=lip, scoops=scoops, dividers=bool(walls))
     return body - cavity
 
 
 def gridfinity_deck(columns: int, rows: int, height_units: int, *, wall: float = 1.0) -> Part:
-    """Build a lipped bin filled level with the bottom of its lip, ready to cut pockets into.
+    """Build a lipped bin filled level with the bottom of its lip, ready to cut pockets into."""
+    return gridfinity_bin(columns, rows, height_units, wall=wall) + bin_fill(
+        columns, rows, height_units * HEIGHT_UNIT_MM, wall=wall
+    )
 
-    The square fill reaches about 0.14 mm past each rounded corner of a bin with 1 mm walls.
-    """
-    fill_z = height_units * HEIGHT_UNIT_MM
-    fill_bottom_z = BIN_FLOOR_Z - DECK_OVERLAP_MM
-    return gridfinity_bin(columns, rows, height_units, wall=wall) + block(
-        bin_interior_size(columns, rows, wall), fill_bottom_z, fill_z - fill_bottom_z
+
+def bin_fill(columns: int, rows: int, top_z: float, *, wall: float) -> Part:
+    """Fill a bin's interior from just below its floor to ``top_z``, following its corners."""
+    bottom_z = BIN_FLOOR_Z - DECK_OVERLAP_MM
+    return _prism(
+        bin_interior_size(columns, rows, wall),
+        BIN_CORNER_RADIUS_MM - wall,
+        bottom_z,
+        top_z - bottom_z,
     )
 
 
@@ -328,17 +334,29 @@ def _scoop(
 
 
 def _round_cavity(
-    cavity: Part, wall: float, fill_z: float, *, scoops: bool, dividers: bool
+    cavity: Part, wall: float, fill_z: float, *, lip: bool, scoops: bool, dividers: bool
 ) -> Part:
-    radius = (
-        min(INTERIOR_FILLET_MM, LIP_THROAT_INSET_MM - wall - 0.05) if scoops else INTERIOR_FILLET_MM
-    )
+    # Upright corners run into the underside of the lip, so their radius has to fit beneath it.
+    overhang = LIP_THROAT_INSET_MM - wall
+    under_lip_radius = min(INTERIOR_FILLET_MM, overhang - 0.05)
     edges = ShapeList(
         edge
         for edge in cavity.edges()
         if _touches(edge, BIN_FLOOR_Z, 0.5) or (_is_vertical(edge) and edge.length > 5)
     )
-    cavity = fillet(edges, radius)
+    if lip and dividers and not scoops and overhang < INTERIOR_FILLET_MM + 0.01:
+        # Round the floor first, so it keeps the full radius under thick walls.
+        floor_edges = ShapeList(edge for edge in edges if not _is_vertical(edge))
+        cavity = fillet(floor_edges, INTERIOR_FILLET_MM)
+        corners_z = BIN_FLOOR_Z + INTERIOR_FILLET_MM
+        upright_edges = ShapeList(
+            edge
+            for edge in cavity.edges()
+            if _is_vertical(edge) and _touches(edge, corners_z, _TOLERANCE_MM)
+        )
+        cavity = fillet(upright_edges, under_lip_radius)
+    else:
+        cavity = fillet(edges, under_lip_radius if scoops else INTERIOR_FILLET_MM)
     if not dividers:
         return cavity
     # Soften where each divider's top corner meets the narrow part of the lip.
