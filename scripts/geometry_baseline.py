@@ -33,6 +33,13 @@ VARIANTS: dict[str, dict[str, dict[str, Any]]] = {
             "horizontal_dividers": "1",
             "vertical_dividers": "1,2",
         },
+        "thick_wall_dividers": {
+            "unit_width": 2,
+            "unit_depth": 2,
+            "unit_height": 4,
+            "wall_thickness_mm": 1.6,
+            "vertical_dividers": "1",
+        },
         "partial_dividers": {
             "unit_width": 3,
             "unit_depth": 2,

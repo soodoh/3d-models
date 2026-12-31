@@ -60,6 +60,7 @@ def build(
     from print_models.gridfinity import (
         BIN_FLOOR_Z,
         HEIGHT_UNIT_MM,
+        bin_fill,
         bin_interior_size,
         gridfinity_bin,
     )
@@ -128,13 +129,8 @@ def build(
         support_ring_width_mm=support_ring_width_mm,
     )
 
-    surrounding_fill = _build_block(
-        x_min=inner_x_min - BOOLEAN_OVERLAP_MM,
-        x_max=inner_x_max + BOOLEAN_OVERLAP_MM,
-        y_min=inner_y_min - BOOLEAN_OVERLAP_MM,
-        y_max=inner_y_max + BOOLEAN_OVERLAP_MM,
-        z_min=BIN_FLOOR_Z - BOOLEAN_OVERLAP_MM,
-        z_max=support_top_z + BOOLEAN_OVERLAP_MM,
+    surrounding_fill = bin_fill(
+        unit_width, unit_depth, support_top_z + BOOLEAN_OVERLAP_MM, wall=wall_thickness_mm
     )
     holder = gridfinity_bin(unit_width, unit_depth, unit_height, wall=wall_thickness_mm)
     cavities = [Pos(*large_center) * large_cavity, Pos(*medium_center) * medium_cavity]
@@ -286,22 +282,6 @@ def _calculate_cutout_centers(
         raise ValueError("The strainer cavities do not leave enough material between them.")
 
     return large_center, medium_center
-
-
-def _build_block(
-    *,
-    x_min: float,
-    x_max: float,
-    y_min: float,
-    y_max: float,
-    z_min: float,
-    z_max: float,
-):
-    from build123d import Align, Box, Pos
-
-    corner = (Align.MIN, Align.MIN, Align.MIN)
-    size = (x_max - x_min, y_max - y_min, z_max - z_min)
-    return Pos(x_min, y_min, z_min) * Box(*size, align=corner)
 
 
 def _validate_parameters(

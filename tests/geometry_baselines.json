@@ -831,6 +831,29 @@
       "volume": 142671.770452
     }
   },
+  "gridfinity_box/thick_wall_dividers": {
+    "gridfinity_box_2x2x4u_vertical_dividers_1u": {
+      "area": 35583.395277,
+      "center": [
+        0.065352,
+        -0.0,
+        7.890077
+      ],
+      "maximum": [
+        41.75,
+        41.75,
+        31.8
+      ],
+      "minimum": [
+        -41.75,
+        -41.75,
+        -0.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 58759.156683
+    }
+  },
   "gridfinity_box/wrap": {
     "gridfinity_box_2x5x9u_dovetail_wrap_box": {
       "area": 97712.843716,
@@ -1051,11 +1074,11 @@
   },
   "gridfinity_cup_holder/default": {
     "gridfinity_cup_holder": {
-      "area": 27212.149961,
+      "area": 27202.089199,
       "center": [
-        -1e-06,
-        2e-06,
-        13.052472
+        -3e-06,
+        3e-06,
+        13.052425
       ],
       "maximum": [
         41.75,
@@ -1065,20 +1088,20 @@
       "minimum": [
         -41.75,
         -41.75,
-        0.0
+        -0.0
       ],
       "solids": 1,
       "valid": true,
-      "volume": 150804.982076
+      "volume": 150803.34626
     }
   },
   "gridfinity_cup_holder/tight": {
     "gridfinity_cup_holder": {
-      "area": 27198.585934,
+      "area": 27188.522518,
       "center": [
-        -3e-06,
-        -0.0,
-        13.077897
+        -1e-06,
+        1e-06,
+        13.077849
       ],
       "maximum": [
         41.75,
@@ -1088,20 +1111,20 @@
       "minimum": [
         -41.75,
         -41.75,
-        0.0
+        -0.0
       ],
       "solids": 1,
       "valid": true,
-      "volume": 151413.888876
+      "volume": 151412.2357
     }
   },
   "gridfinity_double_jigger/default": {
     "gridfinity_double_jigger": {
-      "area": 37653.076563,
+      "area": 37643.012734,
       "center": [
-        -0.696955,
+        -0.696804,
         -0.0,
-        13.931916
+        13.931902
       ],
       "maximum": [
         62.75,
@@ -1111,20 +1134,20 @@
       "minimum": [
         -62.75,
         -41.75,
-        0.0
+        -0.0
       ],
       "solids": 1,
       "valid": true,
-      "volume": 268279.131573
+      "volume": 268278.354552
     }
   },
   "gridfinity_double_jigger/tight": {
     "gridfinity_double_jigger": {
-      "area": 37674.144303,
+      "area": 37664.080602,
       "center": [
-        -0.7042,
+        -0.704864,
         0.0,
-        13.947694
+        13.947798
       ],
       "maximum": [
         62.75,
@@ -1134,11 +1157,11 @@
       "minimum": [
         -62.75,
         -41.75,
-        0.0
+        -0.0
       ],
       "solids": 1,
       "valid": true,
-      "volume": 268781.229291
+      "volume": 268788.259728
     }
   },
   "gridfinity_exact_fit_baseplate/default": {
@@ -1294,11 +1317,11 @@
   },
   "gridfinity_hawthorne_strainer/default": {
     "gridfinity_hawthorne_strainer": {
-      "area": 70539.871746,
+      "area": 70529.80841,
       "center": [
         2e-06,
-        -6.430578,
-        13.069486
+        -6.430602,
+        13.069469
       ],
       "maximum": [
         62.75,
@@ -1308,20 +1331,20 @@
       "minimum": [
         -62.75,
         -83.75,
-        0.0
+        -0.0
       ],
       "solids": 1,
       "valid": true,
-      "volume": 443173.181518
+      "volume": 443171.528228
     }
   },
   "gridfinity_hawthorne_strainer/tight": {
     "gridfinity_hawthorne_strainer": {
-      "area": 70521.654445,
+      "area": 70511.59111,
       "center": [
         2e-06,
-        -6.363268,
-        13.083247
+        -6.363291,
+        13.083231
       ],
       "maximum": [
         62.75,
@@ -1331,11 +1354,11 @@
       "minimum": [
         -62.75,
         -83.75,
-        0.0
+        -0.0
       ],
       "solids": 1,
       "valid": true,
-      "volume": 444132.725948
+      "volume": 444131.072656
     }
   },
   "gridfinity_irregular_box/default": {
@@ -1428,11 +1451,11 @@
   },
   "gridfinity_large_strainer/default": {
     "gridfinity_large_strainer": {
-      "area": 71539.507163,
+      "area": 71506.376438,
       "center": [
-        1.377094,
-        -0.102804,
-        12.574343
+        1.377147,
+        -0.102808,
+        12.574153
       ],
       "maximum": [
         83.75,
@@ -1442,20 +1465,20 @@
       "minimum": [
         -83.75,
         -62.75,
-        0.0
+        -0.0
       ],
       "solids": 1,
       "valid": true,
-      "volume": 411186.724783
+      "volume": 411170.893975
     }
   },
   "gridfinity_large_strainer/tight": {
     "gridfinity_large_strainer": {
-      "area": 71503.796927,
+      "area": 71470.666202,
       "center": [
-        1.385249,
-        -0.080702,
-        12.602555
+        1.385302,
+        -0.080705,
+        12.602367
       ],
       "maximum": [
         83.75,
@@ -1465,20 +1488,20 @@
       "minimum": [
         -83.75,
         -62.75,
-        0.0
+        -0.0
       ],
       "solids": 1,
       "valid": true,
-      "volume": 412923.411976
+      "volume": 412907.58098
     }
   },
   "gridfinity_oxo_angled_jigger/default": {
     "gridfinity_oxo_angled_jigger": {
-      "area": 27375.247265,
+      "area": 27365.183926,
       "center": [
-        0.039313,
-        1.106469,
-        13.672253
+        0.038421,
+        1.106916,
+        13.672167
       ],
       "maximum": [
         41.75,
@@ -1488,20 +1511,20 @@
       "minimum": [
         -41.75,
         -41.75,
-        0.0
+        -0.0
       ],
       "solids": 1,
       "valid": true,
-      "volume": 164604.82225
+      "volume": 164609.758193
     }
   },
   "gridfinity_oxo_angled_jigger/tight": {
     "gridfinity_oxo_angled_jigger": {
-      "area": 27358.340039,
+      "area": 27348.2767,
       "center": [
-        0.038361,
-        1.082708,
-        13.688771
+        0.037469,
+        1.083127,
+        13.688683
       ],
       "maximum": [
         41.75,
@@ -1511,20 +1534,20 @@
       "minimum": [
         -41.75,
         -41.75,
-        0.0
+        -0.0
       ],
       "solids": 1,
       "valid": true,
-      "volume": 165080.572919
+      "volume": 165085.504264
     }
   },
   "gridfinity_oxo_cocktail_strainer/default": {
     "gridfinity_oxo_cocktail_strainer": {
-      "area": 91482.762905,
+      "area": 91472.65262,
       "center": [
-        -4.149541,
-        -1.216609,
-        13.141002
+        -4.149554,
+        -1.216612,
+        13.140989
       ],
       "maximum": [
         104.75,
@@ -1534,20 +1557,20 @@
       "minimum": [
         -104.75,
         -62.75,
-        0.0
+        -0.0
       ],
       "solids": 1,
       "valid": true,
-      "volume": 556042.946656
+      "volume": 556041.286343
     }
   },
   "gridfinity_oxo_cocktail_strainer/tight": {
     "gridfinity_oxo_cocktail_strainer": {
-      "area": 91492.041482,
+      "area": 91481.931197,
       "center": [
-        -4.129082,
-        -1.22096,
-        13.164729
+        -4.129094,
+        -1.220964,
+        13.164717
       ],
       "maximum": [
         104.75,
@@ -1557,11 +1580,11 @@
       "minimum": [
         -104.75,
         -62.75,
-        0.0
+        -0.0
       ],
       "solids": 1,
       "valid": true,
-      "volume": 558302.403277
+      "volume": 558300.742729
     }
   },
   "gridfinity_shims/chamfered": {
@@ -1696,11 +1719,11 @@
   },
   "gridfinity_shot_glass/default": {
     "gridfinity_shot_glass": {
-      "area": 27576.256318,
+      "area": 27566.192979,
       "center": [
         0.0,
-        -0.0,
-        13.828384
+        0.0,
+        13.828348
       ],
       "maximum": [
         41.75,
@@ -1710,20 +1733,20 @@
       "minimum": [
         -41.75,
         -41.75,
-        0.0
+        -0.0
       ],
       "solids": 1,
       "valid": true,
-      "volume": 166678.382787
+      "volume": 166676.729309
     }
   },
   "gridfinity_shot_glass/tight": {
     "gridfinity_shot_glass": {
-      "area": 27555.785982,
+      "area": 27545.722643,
       "center": [
         0.0,
-        -0.0,
-        13.843306
+        0.0,
+        13.843271
       ],
       "maximum": [
         41.75,
@@ -1733,11 +1756,11 @@
       "minimum": [
         -41.75,
         -41.75,
-        0.0
+        -0.0
       ],
       "solids": 1,
       "valid": true,
-      "volume": 167148.867703
+      "volume": 167147.214225
     }
   },
   "gridfinity_silverware_set/default": {
@@ -2128,11 +2151,11 @@
   },
   "gridfinity_small_snifter/default": {
     "gridfinity_small_snifter": {
-      "area": 37815.731568,
+      "area": 37805.668257,
       "center": [
-        -1.180462,
-        0.0,
-        13.439879
+        -1.180485,
+        -0.0,
+        13.439853
       ],
       "maximum": [
         62.75,
@@ -2142,20 +2165,20 @@
       "minimum": [
         -62.75,
         -41.75,
-        0.0
+        -0.0
       ],
       "solids": 1,
       "valid": true,
-      "volume": 249524.55739
+      "volume": 249522.805476
     }
   },
   "gridfinity_small_snifter/tight": {
     "gridfinity_small_snifter": {
-      "area": 37812.081988,
+      "area": 37802.018677,
       "center": [
-        -1.167908,
+        -1.167931,
         -0.0,
-        13.452535
+        13.452509
       ],
       "maximum": [
         62.75,
@@ -2165,11 +2188,11 @@
       "minimum": [
         -62.75,
         -41.75,
-        0.0
+        -0.0
       ],
       "solids": 1,
       "valid": true,
-      "volume": 249883.447879
+      "volume": 249881.680688
     }
   },
   "gridfinity_spice_combo_holder/default": {
@@ -2266,11 +2289,11 @@
   },
   "gridfinity_tea_cup/default": {
     "gridfinity_tea_cup": {
-      "area": 37696.719086,
+      "area": 37686.655775,
       "center": [
-        -0.685992,
+        -0.68601,
         -0.0,
-        13.540607
+        13.540584
       ],
       "maximum": [
         62.75,
@@ -2280,20 +2303,20 @@
       "minimum": [
         -62.75,
         -41.75,
-        0.0
+        -0.0
       ],
       "solids": 1,
       "valid": true,
-      "volume": 257093.51221
+      "volume": 257092.238481
     }
   },
   "gridfinity_tea_cup/tight": {
     "gridfinity_tea_cup": {
-      "area": 37691.535814,
+      "area": 37681.472503,
       "center": [
-        -0.669261,
-        0.0,
-        13.552556
+        -0.669279,
+        -0.0,
+        13.552534
       ],
       "maximum": [
         62.75,
@@ -2303,11 +2326,11 @@
       "minimum": [
         -62.75,
         -41.75,
-        0.0
+        -0.0
       ],
       "solids": 1,
       "valid": true,
-      "volume": 257448.733417
+      "volume": 257447.461694
     }
   },
   "gridfinity_teaspoon/default": {
@@ -2358,11 +2381,11 @@
   },
   "gridfinity_whiskey_snifter/default": {
     "gridfinity_whiskey_snifter": {
-      "area": 37421.627527,
+      "area": 37411.564212,
       "center": [
-        -0.379475,
+        -0.379477,
         0.0,
-        13.120034
+        13.120004
       ],
       "maximum": [
         62.75,
@@ -2372,20 +2395,20 @@
       "minimum": [
         -62.75,
         -41.75,
-        0.0
+        -0.0
       ],
       "solids": 1,
       "valid": true,
-      "volume": 243871.508969
+      "volume": 243869.855608
     }
   },
   "gridfinity_whiskey_snifter/tight": {
     "gridfinity_whiskey_snifter": {
-      "area": 37420.17346,
+      "area": 37410.110145,
       "center": [
-        -0.37631,
+        -0.376312,
         0.0,
-        13.130285
+        13.130256
       ],
       "maximum": [
         62.75,
@@ -2395,11 +2418,11 @@
       "minimum": [
         -62.75,
         -41.75,
-        0.0
+        -0.0
       ],
       "solids": 1,
       "valid": true,
-      "volume": 244115.181601
+      "volume": 244113.528157
     }
   },
   "monopoly_deal_storage_box/default": {

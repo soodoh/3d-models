@@ -63,6 +63,7 @@ def build(
     from print_models.gridfinity import (
         BIN_FLOOR_Z,
         HEIGHT_UNIT_MM,
+        bin_fill,
         bin_interior_size,
         gridfinity_bin,
     )
@@ -124,14 +125,7 @@ def build(
         inner_y_max=inner_y_max,
     )
 
-    insert_fill = _build_block(
-        x_min=inner_x_min,
-        x_max=inner_x_max,
-        y_min=inner_y_min,
-        y_max=inner_y_max,
-        z_min=BIN_FLOOR_Z - BOOLEAN_OVERLAP_MM,
-        z_max=deck_top_z,
-    )
+    insert_fill = bin_fill(unit_width, unit_depth, deck_top_z, wall=wall_thickness_mm)
     holder = gridfinity_bin(unit_width, unit_depth, unit_height, wall=wall_thickness_mm)
     return holder + insert_fill - cutter
 
