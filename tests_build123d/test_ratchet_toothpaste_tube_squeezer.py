@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import copy
 import math
 import struct
 import tempfile
 import unittest
 from collections import Counter
 
-import cadquery as cq
+from build123d import Axis, Box, Cylinder, Face, GeomType, Pos, Rectangle, Vector, export_stl
 
 from print_models.models import ratchet_toothpaste_tube_squeezer as squeezer
 
@@ -22,8 +23,8 @@ class RatchetToothpasteTubeSqueezerTests(unittest.TestCase):
         self.assertEqual(tuple(self.default_parts), ("body", "shaft", "handle", "ratchet", "nut"))
         for name, part in self.default_parts.items():
             with self.subTest(part=name):
-                self.assertEqual(len(part.solids().vals()), 1)
-                self.assertTrue(part.val().isValid())
+                self.assertEqual(len(part.solids()), 1)
+                self.assertTrue(part.is_valid)
 
     def test_default_envelopes_match_upgraded_stls(self) -> None:
         expected_sizes = {
@@ -35,21 +36,21 @@ class RatchetToothpasteTubeSqueezerTests(unittest.TestCase):
         }
         for name, expected_size in expected_sizes.items():
             with self.subTest(part=name):
-                bounds = self.default_parts[name].val().BoundingBox()
+                bounds = self.default_parts[name].bounding_box()
                 for actual, expected in zip(
-                    (bounds.xlen, bounds.ylen, bounds.zlen), expected_size, strict=True
+                    (bounds.size.X, bounds.size.Y, bounds.size.Z), expected_size, strict=True
                 ):
                     self.assertAlmostEqual(actual, expected, delta=0.06)
 
     def test_shaft_exports_broad_side_flat_on_build_plane(self) -> None:
         shaft = self.default_parts["shaft"]
-        bounds = shaft.val().BoundingBox()
-        bottom_faces = shaft.faces("<Z").vals()
+        bounds = shaft.bounding_box()
+        bottom_faces = shaft.faces().group_by(Axis.Z)[0]
 
-        self.assertAlmostEqual(bounds.zmin, 0.0, places=5)
-        self.assertAlmostEqual(bounds.zlen, squeezer.SHAFT_DEPTH_MM, delta=0.001)
-        self.assertGreater(bounds.ylen, bounds.zlen * 10.0)
-        self.assertGreater(sum(face.Area() for face in bottom_faces), 300.0)
+        self.assertAlmostEqual(bounds.min.Z, 0.0, places=5)
+        self.assertAlmostEqual(bounds.size.Z, squeezer.SHAFT_DEPTH_MM, delta=0.001)
+        self.assertGreater(bounds.size.Y, bounds.size.Z * 10.0)
+        self.assertGreater(sum(face.area for face in bottom_faces), 300.0)
 
     def test_default_volumes_remain_close_to_upgraded_stls(self) -> None:
         expected_volumes = {
@@ -68,7 +69,7 @@ class RatchetToothpasteTubeSqueezerTests(unittest.TestCase):
         }
         for name, expected_volume in expected_volumes.items():
             with self.subTest(part=name):
-                actual_volume = self.default_parts[name].val().Volume()
+                actual_volume = self.default_parts[name].volume
                 self.assertLessEqual(
                     abs(actual_volume - expected_volume) / expected_volume,
                     tolerances[name],
@@ -76,33 +77,37 @@ class RatchetToothpasteTubeSqueezerTests(unittest.TestCase):
 
     def test_tube_width_changes_only_body_and_shaft_lengths(self) -> None:
         wider_parts = squeezer.build(tube_width_mm=65.0)
-        body_default_bounds = self.default_parts["body"].val().BoundingBox()
-        body_wider_bounds = wider_parts["body"].val().BoundingBox()
-        shaft_default_bounds = self.default_parts["shaft"].val().BoundingBox()
-        shaft_wider_bounds = wider_parts["shaft"].val().BoundingBox()
+        body_default_bounds = self.default_parts["body"].bounding_box()
+        body_wider_bounds = wider_parts["body"].bounding_box()
+        shaft_default_bounds = self.default_parts["shaft"].bounding_box()
+        shaft_wider_bounds = wider_parts["shaft"].bounding_box()
 
-        self.assertAlmostEqual(body_wider_bounds.zlen - body_default_bounds.zlen, 10.0, places=5)
-        self.assertAlmostEqual(shaft_wider_bounds.ylen - shaft_default_bounds.ylen, 10.0, places=5)
+        self.assertAlmostEqual(
+            body_wider_bounds.size.Z - body_default_bounds.size.Z, 10.0, places=5
+        )
+        self.assertAlmostEqual(
+            shaft_wider_bounds.size.Y - shaft_default_bounds.size.Y, 10.0, places=5
+        )
 
         for name in ("handle", "ratchet", "nut"):
-            default_shape = self.default_parts[name].val()
-            wider_shape = wider_parts[name].val()
-            default_bounds = default_shape.BoundingBox()
-            wider_bounds = wider_shape.BoundingBox()
-            self.assertAlmostEqual(wider_bounds.xlen, default_bounds.xlen, places=6)
-            self.assertAlmostEqual(wider_bounds.ylen, default_bounds.ylen, places=6)
-            self.assertAlmostEqual(wider_bounds.zlen, default_bounds.zlen, places=6)
-            self.assertAlmostEqual(wider_shape.Volume(), default_shape.Volume(), places=6)
+            default_shape = self.default_parts[name]
+            wider_shape = wider_parts[name]
+            default_bounds = default_shape.bounding_box()
+            wider_bounds = wider_shape.bounding_box()
+            self.assertAlmostEqual(wider_bounds.size.X, default_bounds.size.X, places=6)
+            self.assertAlmostEqual(wider_bounds.size.Y, default_bounds.size.Y, places=6)
+            self.assertAlmostEqual(wider_bounds.size.Z, default_bounds.size.Z, places=6)
+            self.assertAlmostEqual(wider_shape.volume, default_shape.volume, places=6)
 
     def test_gap_controls_shaft_slot_and_body_throat_directly(self) -> None:
         wider_gap_parts = squeezer.build(gap_mm=2.0)
         for name in ("body", "shaft"):
             with self.subTest(part=name):
-                self.assertTrue(wider_gap_parts[name].val().isValid())
-                self.assertEqual(len(wider_gap_parts[name].solids().vals()), 1)
+                self.assertTrue(wider_gap_parts[name].is_valid)
+                self.assertEqual(len(wider_gap_parts[name].solids()), 1)
                 self.assertLess(
-                    wider_gap_parts[name].val().Volume(),
-                    self.default_parts[name].val().Volume(),
+                    wider_gap_parts[name].volume,
+                    self.default_parts[name].volume,
                 )
 
         self.assertAlmostEqual(_shaft_slot_width(self.default_parts["shaft"]), 1.0, places=5)
@@ -114,81 +119,75 @@ class RatchetToothpasteTubeSqueezerTests(unittest.TestCase):
         expected_ring_area = 254.6813968
         for height in (0.25, 1.25):
             with self.subTest(height=height):
-                section = cq.Workplane("XY").add(self.default_parts["body"].val()).section(height)
-                self.assertEqual(len(section.faces().vals()), 2)
+                section = _section(self.default_parts["body"], height)
+                self.assertEqual(len(section), 2)
                 self.assertAlmostEqual(
-                    sum(face.Area() for face in section.faces().vals()),
+                    sum(face.area for face in section),
                     expected_ring_area,
                     places=5,
                 )
 
-        joining_plate = cq.Workplane("XY").add(self.default_parts["body"].val()).section(2.5)
-        self.assertEqual(len(joining_plate.faces().vals()), 1)
+        joining_plate = _section(self.default_parts["body"], 2.5)
+        self.assertEqual(len(joining_plate), 1)
         self.assertAlmostEqual(
-            sum(face.Area() for face in joining_plate.faces().vals()),
+            sum(face.area for face in joining_plate),
             math.pi * (13.0**2 - 4.5**2),
             places=5,
         )
 
     def test_ratchet_pads_keep_directional_upgraded_orientation(self) -> None:
-        ratchet = self.default_parts["ratchet"].val()
+        ratchet = self.default_parts["ratchet"]
         for height in (1.0, 3.0):
             with self.subTest(height=height):
-                self.assertTrue(ratchet.isInside(cq.Vector(-3.0, -8.75, height)))
-                self.assertFalse(ratchet.isInside(cq.Vector(3.0, -8.75, height)))
+                self.assertTrue(ratchet.is_inside(Vector(-3.0, -8.75, height)))
+                self.assertFalse(ratchet.is_inside(Vector(3.0, -8.75, height)))
 
     def test_shaft_uses_one_piece_repeating_thread_instead_of_flexible_tabs(self) -> None:
-        shaft = _shaft_in_assembly_orientation(self.default_parts["shaft"]).val()
+        shaft = _shaft_in_assembly_orientation(self.default_parts["shaft"])
         sections = []
         for height in (80.0, 81.25, 85.0):
-            section = cq.Workplane("XY").add(shaft).section(height)
-            self.assertEqual(len(section.faces().vals()), 1)
-            sections.append(sum(face.Area() for face in section.faces().vals()))
+            section = _section(shaft, height)
+            self.assertEqual(len(section), 1)
+            sections.append(sum(face.area for face in section))
 
         self.assertAlmostEqual(sections[0], sections[1], delta=0.01)
         self.assertAlmostEqual(sections[0], sections[2], delta=0.01)
         self.assertAlmostEqual(sections[0], 34.8, delta=0.75)
 
     def test_thread_is_right_handed_and_fits_through_screw_motion(self) -> None:
-        shaft_thread = (
-            _shaft_in_assembly_orientation(self.default_parts["shaft"])
-            .intersect(cq.Workplane("XY").box(20.0, 20.0, 10.0).translate((0.0, 0.0, 84.0)))
-            .translate((0.0, 0.0, -79.0))
-        )
-        nut_in_assembly_orientation = (
-            self.default_parts["nut"]
-            .rotate((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), 180.0)
-            .translate((0.0, 0.0, squeezer.NUT_HEIGHT_MM))
-        )
-        nut_thread_region = nut_in_assembly_orientation.intersect(
-            cq.Workplane("XY").circle(5.0).extrude(10.1)
-        )
+        shaft = _shaft_in_assembly_orientation(self.default_parts["shaft"])
+        shaft_thread = Pos(0.0, 0.0, -79.0) * (shaft & Pos(0.0, 0.0, 84.0) * Box(20.0, 20.0, 10.0))
+        nut = self.default_parts["nut"].rotate(Axis.X, 180.0)
+        nut_thread_region = Pos(0.0, 0.0, squeezer.NUT_HEIGHT_MM) * nut & Pos(
+            0.0, 0.0, 5.05
+        ) * Cylinder(5.0, 10.1)
         for angle_degrees in (45.0, 90.0, 135.0):
             with self.subTest(angle_degrees=angle_degrees):
                 axial_travel = angle_degrees / 360.0 * squeezer.THREAD_PITCH_MM
-                moving_thread = shaft_thread.rotate(
-                    (0.0, 0.0, 0.0), (0.0, 0.0, 1.0), angle_degrees
-                ).translate((0.0, 0.0, axial_travel))
-                interference = moving_thread.intersect(nut_thread_region)
-                self.assertEqual(len(interference.solids().vals()), 0)
+                moving_thread = Pos(0.0, 0.0, axial_travel) * shaft_thread.rotate(
+                    Axis.Z, angle_degrees
+                )
+                interference = moving_thread & nut_thread_region
+                self.assertEqual(len(interference.solids()), 0)
 
         # Counterclockwise rotation viewed from the free end travels away from the base.
         # Moving in the former left-hand direction must cross the nut's thread flanks.
-        wrong_way_thread = shaft_thread.rotate((0.0, 0.0, 0.0), (0.0, 0.0, 1.0), 90.0).translate(
-            (0.0, 0.0, -squeezer.THREAD_PITCH_MM / 4.0)
+        wrong_way_thread = Pos(0.0, 0.0, -squeezer.THREAD_PITCH_MM / 4.0) * shaft_thread.rotate(
+            Axis.Z, 90.0
         )
-        self.assertGreater(wrong_way_thread.intersect(nut_thread_region).val().Volume(), 1.0)
+        interference = wrong_way_thread & nut_thread_region
+        self.assertGreater(sum(solid.volume for solid in interference.solids()), 1.0)
 
     def test_nut_exports_with_closed_flat_face_on_build_plane(self) -> None:
         nut = self.default_parts["nut"]
-        bounds = nut.val().BoundingBox()
-        bottom_faces = nut.faces("<Z").vals()
+        bounds = nut.bounding_box()
+        bottom_faces = nut.faces().group_by(Axis.Z)[0]
 
-        self.assertAlmostEqual(bounds.zmin, 0.0, places=5)
+        self.assertAlmostEqual(bounds.min.Z, 0.0, places=5)
         self.assertEqual(len(bottom_faces), 1)
-        self.assertGreater(bottom_faces[0].Area(), 130.0)
-        self.assertTrue(nut.val().isInside(cq.Vector(0.0, 0.0, 0.1)))
-        self.assertFalse(nut.val().isInside(cq.Vector(0.0, 0.0, squeezer.NUT_HEIGHT_MM - 0.1)))
+        self.assertGreater(bottom_faces[0].area, 130.0)
+        self.assertTrue(nut.is_inside(Vector(0.0, 0.0, 0.1)))
+        self.assertFalse(nut.is_inside(Vector(0.0, 0.0, squeezer.NUT_HEIGHT_MM - 0.1)))
 
     def test_all_parts_export_as_watertight_stls(self) -> None:
         for name, part in self.default_parts.items():
@@ -204,8 +203,8 @@ class RatchetToothpasteTubeSqueezerTests(unittest.TestCase):
             with self.subTest(parameters=parameters):
                 parts = squeezer.build(**parameters)
                 for part in parts.values():
-                    self.assertEqual(len(part.solids().vals()), 1)
-                    self.assertTrue(part.val().isValid())
+                    self.assertEqual(len(part.solids()), 1)
+                    self.assertTrue(part.is_valid)
 
     def test_rejects_geometry_breaking_parameters(self) -> None:
         invalid_parameters = (
@@ -227,41 +226,37 @@ class RatchetToothpasteTubeSqueezerTests(unittest.TestCase):
 
 
 def _shaft_in_assembly_orientation(shaft):
-    return shaft.translate((0.0, 0.0, -squeezer.SHAFT_DEPTH_MM / 2.0)).rotate(
-        (0.0, 0.0, 0.0), (1.0, 0.0, 0.0), 90.0
-    )
+    return (Pos(0.0, 0.0, -squeezer.SHAFT_DEPTH_MM / 2.0) * shaft).rotate(Axis.X, 90.0)
+
+
+def _section(part, height: float) -> list[Face]:
+    """Return the faces of a horizontal slice through a part."""
+    return list((part & Pos(0.0, 0.0, height) * Rectangle(200.0, 200.0)).faces())
 
 
 def _shaft_slot_width(shaft) -> float:
-    assembly_shaft = _shaft_in_assembly_orientation(shaft)
-    section = cq.Workplane("XY").add(assembly_shaft.val()).section(40.0)
-    bounds = sorted(
-        (face.BoundingBox() for face in section.faces().vals()), key=lambda box: box.xmin
-    )
-    return bounds[1].xmin - bounds[0].xmax
+    section = _section(_shaft_in_assembly_orientation(shaft), 40.0)
+    bounds = sorted((face.bounding_box() for face in section), key=lambda box: box.min.X)
+    return bounds[1].min.X - bounds[0].max.X
 
 
 def _body_throat_width(body) -> float:
-    section = (
-        cq.Workplane("XY")
-        .add(body.val())
-        .section(30.0)
-        .rotate((0.0, 0.0, 0.0), (0.0, 0.0, 1.0), -60.0)
-    )
+    section = _section(body.rotate(Axis.Z, -60.0), 30.0)
     throat_edges = [
         edge
-        for edge in section.edges().vals()
-        if edge.geomType() == "LINE"
-        and edge.BoundingBox().xmin > 10.0
-        and abs(edge.BoundingBox().ylen) < 1e-6
+        for face in section
+        for edge in face.edges()
+        if edge.geom_type == GeomType.LINE
+        and edge.bounding_box().min.X > 10.0
+        and abs(edge.bounding_box().size.Y) < 1e-6
     ]
-    throat_coordinates = sorted(edge.Center().y for edge in throat_edges)
+    throat_coordinates = sorted(edge.center().Y for edge in throat_edges)
     return throat_coordinates[-1] - throat_coordinates[0]
 
 
 def _stl_non_manifold_edge_count(part) -> int:
     with tempfile.NamedTemporaryFile(suffix=".stl") as output_file:
-        cq.exporters.export(part.val().copy(), output_file.name)
+        export_stl(copy.copy(part), output_file.name)
         stl_data = output_file.read()
 
     triangle_count = struct.unpack_from("<I", stl_data, 80)[0]

@@ -6,6 +6,8 @@ import math
 import unittest
 from itertools import combinations
 
+from build123d import Box, Cylinder, Plane, Pos, Rectangle, Sphere, Vector, loft
+
 from print_models.catalog import load_models
 from print_models.models import charybdis_nano_case as case_model
 from print_models.models import charybdis_trackball_mount as trackball_model
@@ -18,8 +20,8 @@ class CharybdisNanoCaseTests(unittest.TestCase):
         cls.grid, cls.thumbs = case_model.key_layout()
         # Undo the left half's mirroring so both halves share the key layout.
         cls.halves = {
-            "right": (cls.parts["right_case"].val(), cls.thumbs[:2]),
-            "left": (cls.parts["left_case"].val().mirror("YZ"), cls.thumbs),
+            "right": (cls.parts["right_case"], cls.thumbs[:2]),
+            "left": (cls.parts["left_case"].mirror(Plane.YZ), cls.thumbs),
         }
 
     def test_catalog_exposes_model(self) -> None:
@@ -28,8 +30,8 @@ class CharybdisNanoCaseTests(unittest.TestCase):
     def test_each_part_is_one_valid_solid(self) -> None:
         for name, part in self.parts.items():
             with self.subTest(part=name):
-                self.assertEqual(len(part.solids().vals()), 1)
-                self.assertTrue(part.val().isValid())
+                self.assertEqual(len(part.solids()), 1)
+                self.assertTrue(part.is_valid)
 
     def test_key_layout_matches_the_upstream_case(self) -> None:
         # Opening centers measured from the upstream right case mesh.
@@ -59,56 +61,48 @@ class CharybdisNanoCaseTests(unittest.TestCase):
                 self.assertLess(_overlap(_keycap(first), [_keycap(second)]), 0.01)
 
     def test_every_switch_plate_is_solid_beside_its_opening(self) -> None:
-        import cadquery as cq
-
         for name, (case, thumbs) in self.halves.items():
             for key in [*self.grid.values(), *thumbs]:
                 for x, y in ((8.0, 0.0), (-8.0, 0.0), (0.0, 8.0), (0.0, -8.0)):
                     with self.subTest(half=name, center=key.center, side=(x, y)):
-                        point = cq.Vector(*key.point(x, y, case_model.PLATE_TOP_MM - 0.7))
-                        self.assertTrue(case.isInside(point, 1e-6))
+                        point = Vector(*key.point(x, y, case_model.PLATE_TOP_MM - 0.7))
+                        self.assertTrue(case.is_inside(point, 1e-6))
 
     def test_ball_assembly_fits_inside_the_right_half(self) -> None:
-        import cadquery as cq
-
-        plane = cq.Plane(
+        plane = Plane(
             origin=case_model.BALL_CENTER,
-            xDir=(case_model.BALL_AXIS[2], 0.0, -case_model.BALL_AXIS[0]),
-            normal=case_model.BALL_AXIS,
+            x_dir=(case_model.BALL_AXIS[2], 0.0, -case_model.BALL_AXIS[0]),
+            z_dir=case_model.BALL_AXIS,
         )
-        parts = [part.val() for part in trackball_model.build().values()]
-        parts.append(cq.Workplane("XY").sphere(17.0).val())
-        parts = [part.moved(cq.Location(plane)) for part in parts]
+        parts = [plane * part for part in [*trackball_model.build().values(), Sphere(17.0)]]
         neighbors = [_switch(key) for key in [*self.grid.values(), *self.thumbs[:2]]]
         neighbors += [_keycap(key) for key in [*self.grid.values(), *self.thumbs[:2]]]
         for name in ("right_case", "right_bottom_plate", "right_controller_holder"):
             with self.subTest(part=name):
-                self.assertLess(_overlap(self.parts[name].val(), parts), 0.01)
+                self.assertLess(_overlap(self.parts[name], parts), 0.01)
         for part in parts:
             self.assertLess(_overlap(part, neighbors), 0.01)
 
     def test_controller_holder_fits_the_rear_opening(self) -> None:
         for side in ("right", "left"):
-            holder = self.parts[f"{side}_controller_holder"].val()
-            others = [self.parts[f"{side}_{part}"].val() for part in ("case", "bottom_plate")]
+            holder = self.parts[f"{side}_controller_holder"]
+            others = [self.parts[f"{side}_{part}"] for part in ("case", "bottom_plate")]
             with self.subTest(side=side):
                 self.assertLess(_overlap(holder, others), 0.01)
 
     def test_bottom_plate_screws_line_up_with_inserts(self) -> None:
-        import cadquery as cq
-
-        plate = self.parts["right_bottom_plate"].val()
-        case = self.parts["right_case"].val()
+        plate = self.parts["right_bottom_plate"]
+        case = self.parts["right_case"]
         for x, y in case_model.screw_positions(True, self.grid, self.thumbs):
             with self.subTest(screw=(x, y)):
-                self.assertFalse(plate.isInside(cq.Vector(x, y, -15.0), 1e-6))
-                self.assertFalse(case.isInside(cq.Vector(x, y, -12.0), 1e-6))
-                self.assertTrue(case.isInside(cq.Vector(x, y, -6.5), 1e-6))
+                self.assertFalse(plate.is_inside(Vector(x, y, -15.0), 1e-6))
+                self.assertFalse(case.is_inside(Vector(x, y, -12.0), 1e-6))
+                self.assertTrue(case.is_inside(Vector(x, y, -6.5), 1e-6))
 
     def test_exported_cases_are_closed_meshes(self) -> None:
         for name in ("right_case", "left_case"):
-            vertices, triangles = self.parts[name].val().tessellate(0.1, 0.1)
-            points = [tuple(round(value, 5) for value in v.toTuple()) for v in vertices]
+            vertices, triangles = self.parts[name].tessellate(0.1, 0.1)
+            points = [tuple(round(value, 5) for value in v) for v in vertices]
             edges: dict[frozenset, int] = {}
             for triangle in triangles:
                 corners = [points[index] for index in triangle]
@@ -129,8 +123,8 @@ class CharybdisNanoCaseTests(unittest.TestCase):
             with self.subTest(changes=changes):
                 parts = case_model.build(**changes)
                 for name in ("right_case", "left_case"):
-                    self.assertEqual(len(parts[name].solids().vals()), 1)
-                    self.assertTrue(parts[name].val().isValid())
+                    self.assertEqual(len(parts[name].solids()), 1)
+                    self.assertTrue(parts[name].is_valid)
 
     def test_invalid_dimensions_are_rejected(self) -> None:
         for changes in (
@@ -147,25 +141,25 @@ class CharybdisNanoCaseTests(unittest.TestCase):
 
 def _switch(key):
     """MX switch body and pins below the plate."""
-    import cadquery as cq
-
-    plane = cq.Plane(origin=key.center, xDir=key.x_axis, normal=key.normal)
     top = case_model.PLATE_TOP_MM
-    body = cq.Workplane(plane).workplane(offset=top - 5.0).rect(13.8, 13.8).extrude(5.0)
-    pins = cq.Workplane(plane).workplane(offset=top - 8.3).circle(6.0).extrude(8.0)
-    return body.union(pins).val()
+    body = Pos(0, 0, top - 2.5) * Box(13.8, 13.8, 5.0)
+    return _plane(key) * (body + Pos(0, 0, top - 4.3) * Cylinder(6.0, 8.0))
 
 
 def _keycap(key):
-    import cadquery as cq
+    bottom = case_model.KEYCAP_BOTTOM_MM + 0.05
+    cap = loft(
+        [Pos(0, 0, bottom) * Rectangle(18.1, 18.1), Pos(0, 0, bottom + 9.0) * Rectangle(13, 13)]
+    )
+    return _plane(key) * cap
 
-    plane = cq.Plane(origin=key.center, xDir=key.x_axis, normal=key.normal)
-    cap = cq.Workplane(plane).workplane(offset=case_model.KEYCAP_BOTTOM_MM + 0.05)
-    return cap.rect(18.1, 18.1).workplane(offset=9.0).rect(13.0, 13.0).loft().val()
+
+def _plane(key) -> Plane:
+    return Plane(origin=key.center, x_dir=key.x_axis, z_dir=key.normal)
 
 
 def _overlap(shape, others) -> float:
-    return sum(shape.intersect(other).Volume() for other in others)
+    return sum(solid.volume for other in others for solid in (shape & other).solids())
 
 
 if __name__ == "__main__":
