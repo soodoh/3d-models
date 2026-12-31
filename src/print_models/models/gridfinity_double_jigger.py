@@ -7,7 +7,6 @@ import math
 from print_models.models._side_laid_profile import Point2D, build_smooth_revolved_cutter
 
 NAME = "gridfinity_double_jigger"
-CAD_LIBRARY = "build123d"
 DESCRIPTION = "Side-laid 1 oz/1.5 oz double-jigger cradle for a compact 3x2 Gridfinity footprint."
 PARAMETERS = {
     "unit_width": 3,

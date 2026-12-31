@@ -11,21 +11,13 @@ from unittest.mock import patch
 
 import preview
 
-from print_models.cli import export_models
+from print_models import cli
 from print_models.filenames import (
     PRUSA_LINK_MAX_OUTPUT_FILENAME_LENGTH,
     PRUSA_SLICER_INPUT_MAX_FILENAME_LENGTH,
     PRUSA_SLICER_MAX_OUTPUT_SUFFIX_LENGTH,
     output_filename,
 )
-
-
-class RecordingExportable:
-    def __init__(self) -> None:
-        self.paths: list[Path] = []
-
-    def export(self, path: str) -> None:
-        self.paths.append(Path(path))
 
 
 class OutputFilenameTests(unittest.TestCase):
@@ -92,9 +84,8 @@ class OutputFilenameTests(unittest.TestCase):
 
 class CliFilenameTests(unittest.TestCase):
     def test_export_enforces_limit_at_the_write_boundary(self) -> None:
-        exportable = RecordingExportable()
         model_name = "model_" * 40
-        module = SimpleNamespace(PARAMETERS={}, build=lambda: exportable)
+        module = SimpleNamespace(PARAMETERS={}, build=object)
 
         with tempfile.TemporaryDirectory() as temporary_directory:
             args = argparse.Namespace(
@@ -104,33 +95,37 @@ class CliFilenameTests(unittest.TestCase):
                 out_dir=Path(temporary_directory),
                 param=[],
             )
-            export_models({model_name: module}, args)
+            with patch.object(cli, "export_shape") as export_shape:
+                cli.export_models({model_name: module}, args)
 
-        self.assertEqual(len(exportable.paths), 1)
+        export_shape.assert_called_once()
+        path = export_shape.call_args.args[1]
         self.assertLessEqual(
-            len(exportable.paths[0].name),
+            len(path.name),
             PRUSA_SLICER_INPUT_MAX_FILENAME_LENGTH,
         )
-        self.assertEqual(exportable.paths[0].suffix, ".stl")
+        self.assertEqual(path.suffix, ".stl")
 
 
 class PreviewFilenameTests(unittest.TestCase):
     def test_model_export_enforces_limit_at_the_write_boundary(self) -> None:
-        exportable = RecordingExportable()
-
-        with tempfile.TemporaryDirectory() as temporary_directory:
+        with (
+            tempfile.TemporaryDirectory() as temporary_directory,
+            patch.object(preview, "export_shape") as export_shape,
+        ):
             preview.write_exports(
-                {"model_" * 40: exportable},
+                {"model_" * 40: object()},
                 Path(temporary_directory),
                 "step",
             )
 
-        self.assertEqual(len(exportable.paths), 1)
+        export_shape.assert_called_once()
+        path = export_shape.call_args.args[1]
         self.assertLessEqual(
-            len(exportable.paths[0].name),
+            len(path.name),
             PRUSA_SLICER_INPUT_MAX_FILENAME_LENGTH,
         )
-        self.assertEqual(exportable.paths[0].suffix, ".step")
+        self.assertEqual(path.suffix, ".step")
 
     def test_rendered_preview_enforces_limit_at_the_write_boundary(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:

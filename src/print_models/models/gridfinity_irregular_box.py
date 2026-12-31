@@ -14,7 +14,6 @@ if TYPE_CHECKING:
     from build123d import Part
 
 NAME = "gridfinity_irregular_box"
-CAD_LIBRARY = "build123d"
 DESCRIPTION = (
     "Irregular 3x3 Gridfinity box with a centered four-cell arm, one continuous cavity, "
     "and a separately printable open-ended 1x2 section."

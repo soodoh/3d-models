@@ -5,7 +5,6 @@ from __future__ import annotations
 import math
 
 NAME = "gridfinity_whiskey_snifter"
-CAD_LIBRARY = "build123d"
 DESCRIPTION = "Side-laid whiskey-snifter cradle for a compact 3x2 Gridfinity footprint."
 PARAMETERS = {
     "unit_width": 3,

@@ -5,7 +5,6 @@ from __future__ import annotations
 from print_models.models.gridfinity_silverware_set import _build_stacked_utensil_module
 
 NAME = "gridfinity_teaspoon"
-CAD_LIBRARY = "build123d"
 DESCRIPTION = (
     "A compact 1x4 Gridfinity box with one photo-traced pocket for four nested small teaspoons "
     "and a wall-to-wall stadium finger bay."

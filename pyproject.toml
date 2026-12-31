@@ -5,13 +5,11 @@ build-backend = "hatchling.build"
 [project]
 name = "print-models"
 version = "0.1.0"
-description = "A CadQuery starter repo for parametric 3D-printable models."
+description = "Parametric 3D-printable models built with build123d."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
   "build123d>=0.15,<0.16",
-  "cadquery>=2.5,<3",
-  "cqgridfinity>=0.5.7,<0.6",
   "pillow>=13,<14",
 ]
 

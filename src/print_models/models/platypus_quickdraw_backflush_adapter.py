@@ -12,7 +12,6 @@ if TYPE_CHECKING:
     from build123d import Part
 
 NAME = "platypus_quickdraw_backflush_adapter"
-CAD_LIBRARY = "build123d"
 DESCRIPTION = "Standard 28 mm female bottle socket to female QuickDraw clean-output adapter."
 PARAMETERS = {
     "body_outer_diameter_mm": 38.0,

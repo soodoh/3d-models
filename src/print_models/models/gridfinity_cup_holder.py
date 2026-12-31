@@ -5,7 +5,6 @@ from __future__ import annotations
 import math
 
 NAME = "gridfinity_cup_holder"
-CAD_LIBRARY = "build123d"
 DESCRIPTION = (
     "Two-cell Gridfinity holder with a smooth, scan-informed socket for an upright rounded cup."
 )

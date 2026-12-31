@@ -6,7 +6,6 @@ import math
 from dataclasses import dataclass
 
 NAME = "gridfinity_spice_combo_holder"
-CAD_LIBRARY = "build123d"
 DESCRIPTION = (
     "Lipless 3x4x4U Gridfinity holder with one modular spice-jar socket and two round pockets."
 )

@@ -15,7 +15,6 @@ if TYPE_CHECKING:
     from build123d import Part
 
 NAME = "dutch_blitz_storage_box"
-CAD_LIBRARY = "build123d"
 DESCRIPTION = (
     "Compact four-deck Dutch Blitz storage box with shared ribs, sliding locking lid, "
     "and engraved branding."

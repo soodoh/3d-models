@@ -1,7 +1,7 @@
 # 3D Models
 
-A workspace for generating parametric models for 3D printing with Python. Models are moving from
-CadQuery to [build123d](https://build123d.readthedocs.io/); the commands below work for both.
+A workspace for generating parametric models for 3D printing with Python. Models are built with
+[build123d](https://build123d.readthedocs.io/).
 
 ## Setup
 

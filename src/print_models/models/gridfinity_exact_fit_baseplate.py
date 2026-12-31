@@ -8,7 +8,6 @@ from math import floor
 from statistics import pstdev
 
 NAME = "gridfinity_exact_fit_baseplate"
-CAD_LIBRARY = "build123d"
 DESCRIPTION = (
     "Gridfinity baseplate sections that fill an exact outer footprint with the largest "
     "centered standard grid that fits."

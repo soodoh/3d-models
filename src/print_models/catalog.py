@@ -36,19 +36,6 @@ MODEL_MODULES = (
 )
 
 
-def cad_library(module: ModuleType) -> str:
-    """Name the CAD library a model uses. CadQuery is the default until every model is ported."""
-    return getattr(module, "CAD_LIBRARY", "cadquery")
-
-
-def group_by_library(models: dict[str, ModuleType]) -> dict[str, list[str]]:
-    """Group model names by CAD library, because each library needs its own process."""
-    groups: dict[str, list[str]] = {}
-    for name, module in models.items():
-        groups.setdefault(cad_library(module), []).append(name)
-    return groups
-
-
 def load_models() -> dict[str, ModuleType]:
     """Load all registered model modules by their public NAME."""
     models: dict[str, ModuleType] = {}

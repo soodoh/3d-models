@@ -15,7 +15,7 @@ EXPORT_FLAGS = $(foreach format,$(EXPORT_FORMATS),--export $(format))
 .PHONY: help setup list describe preview inspect export export-all all clean
 
 help:
-	@printf "CadQuery workflow targets:\n"
+	@printf "Workflow targets:\n"
 	@printf "  make setup                         Create the locked environment\n"
 	@printf "  make list                          List registered models\n"
 	@printf "  make describe MODEL=name           Show model parameters\n"

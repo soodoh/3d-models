@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 NAME = "gridfinity_oxo_cocktail_strainer"
-CAD_LIBRARY = "build123d"
 DESCRIPTION = "Face-down OXO cocktail-strainer holder with a straight 18 mm pocket and 4U walls."
 PARAMETERS = {
     "unit_width": 5,

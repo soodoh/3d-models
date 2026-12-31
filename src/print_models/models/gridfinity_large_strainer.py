@@ -5,7 +5,6 @@ from __future__ import annotations
 import math
 
 NAME = "gridfinity_large_strainer"
-CAD_LIBRARY = "build123d"
 DESCRIPTION = (
     "4x3 Gridfinity holder with staggered contoured cavities for a large and proportionally "
     "scaled medium kitchen strainer."

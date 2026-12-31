@@ -23,7 +23,6 @@ jobs:
       - run: uv run --no-sync ruff check .
       - run: uv run --no-sync ruff format --check .
       - run: uv run --no-sync python -m unittest discover -s tests
-      - run: uv run --no-sync python -m unittest discover -s tests_build123d
 
   # macOS matches the machine that records the geometry baselines and provides the Arial font used
   # for raised lid text.

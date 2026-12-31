@@ -13,7 +13,6 @@ if TYPE_CHECKING:
     from build123d import Part, Solid, Wire
 
 NAME = "charybdis_nano_case"
-CAD_LIBRARY = "build123d"
 DESCRIPTION = "Handwired Charybdis Nano halves, bottom plates, and rear controller holders."
 PARAMETERS = {
     "row_spacing_mm": 21.8,

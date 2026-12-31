@@ -12,7 +12,6 @@ if TYPE_CHECKING:
     from build123d import Part
 
 NAME = "monopoly_deal_storage_box"
-CAD_LIBRARY = "build123d"
 DESCRIPTION = "Parametric rebuild of a Monopoly Deal deck box body and sliding lid."
 PARAMETERS = {
     "part": "all",

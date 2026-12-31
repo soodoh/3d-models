@@ -5,13 +5,11 @@ from __future__ import annotations
 import argparse
 import sys
 from collections.abc import Mapping
-from concurrent.futures import ProcessPoolExecutor
-from multiprocessing import get_context
 from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-from print_models.catalog import group_by_library, load_models
+from print_models.catalog import load_models
 from print_models.filenames import output_filename
 from print_models.shapes import export_shape
 
@@ -104,14 +102,6 @@ def export_models(models: dict[str, ModuleType], args: argparse.Namespace) -> No
     else:
         raise SystemExit("Specify a model name or pass --all.")
 
-    groups = group_by_library(selected_models)
-    if len(groups) > 1:
-        # The CAD libraries crash when they share a process, so give each one its own.
-        for names in groups.values():
-            with ProcessPoolExecutor(1, mp_context=get_context("spawn")) as pool:
-                pool.submit(export_named_models, names, args).result()
-        return
-
     formats = args.formats or ["stl"]
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -134,11 +124,6 @@ def export_models(models: dict[str, ModuleType], args: argparse.Namespace) -> No
                 output_path = args.out_dir / output_filename(output_name, file_format)
                 export_shape(exportable, output_path)
                 print(output_path)
-
-
-def export_named_models(names: list[str], args: argparse.Namespace) -> None:
-    models = load_models()
-    export_models({name: models[name] for name in names}, args)
 
 
 def normalize_exportables(model_name: str, result: Any) -> dict[str, Any]:

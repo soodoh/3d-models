@@ -4,8 +4,6 @@
 """
 
 import json
-import subprocess
-import sys
 import unittest
 from pathlib import Path
 from typing import Any
@@ -122,15 +120,6 @@ class ValidationTests(unittest.TestCase):
                 gridfinity_bin(*size, **options)
         with self.assertRaises(ValueError):
             gridfinity_baseplate(1, 0)
-
-    def test_refuses_to_load_beside_cadquery(self) -> None:
-        result = subprocess.run(
-            [sys.executable, "-c", "import cadquery, print_models.gridfinity"],
-            capture_output=True,
-            text=True,
-        )
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("ImportError", result.stderr)
 
 
 if __name__ == "__main__":

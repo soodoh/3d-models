@@ -1,6 +1,6 @@
 # STL baseline validation approach
 
-This project treats downloaded STL files as validation baselines only. CadQuery model scripts must
+This project treats downloaded STL files as validation baselines only. Model scripts must
 construct geometry parametrically and must not import the baseline mesh.
 
 ## Recommended authoritative checks
@@ -40,7 +40,7 @@ The script reports:
 - surface-area and volume deltas
 - source-to-candidate, candidate-to-source, and symmetric sampled surface distances
 
-This script is sufficient for fast CadQuery fitting loops. For publication-quality claims, verify with
+This script is sufficient for fast fitting loops. For publication-quality claims, verify with
 CloudCompare C2M or MeshLab/Metro Hausdorff using dense samples and archived settings.
 
 ## Sources
