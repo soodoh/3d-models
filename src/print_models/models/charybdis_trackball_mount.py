@@ -53,7 +53,8 @@ CONTACT_ELEVATION_DEGREES = 29.0
 POCKET_FLAT_RADIUS_MM = 0.2
 # (length, width, height) of the stepped lens window, starting at the board side.
 LENS_WINDOW_STEPS = ((18.13, 12.6, 1.8), (16.9, 8.62, 1.72), (15.33, 6.99, None))
-LENS_WINDOW_OFFSET_MM = 2.33
+# Window center before it is turned to line up with the board screws.
+LENS_WINDOW_CENTER_MM = (-0.14, 2.19)
 # Top housing: flange, ball opening, and the three posts that hold the bearing ring.
 HOUSING_POSTS = HOUSING_SCREWS[1:]
 HOUSING_BOTTOM_Z_MM = -19.0
@@ -61,15 +62,45 @@ HOUSING_FLANGE_RADIUS_MM = 22.8
 HOUSING_BODY_RADIUS_MM = 21.0
 HOUSING_FLANGE_Z_MM = (-3.0, -1.0)
 HOUSING_BAND_BOTTOM_Z_MM = -4.5
-HOUSING_POST_RADIUS_MM = 3.7
-HOUSING_INSERT_DEPTH_MM = 6.0
-HOUSING_BALL_CLEARANCE_MM = 0.9
+HOUSING_BEVEL_RADIUS_MM = 19.5
+HOUSING_BEVEL_SLOPE = 2.0 / 3.0
+HOUSING_POST_RADIUS_MM = 4.34
+HOUSING_POST_ROUNDING_MM = 1.0
+HOUSING_BALL_CLEARANCE_MM = 1.0
+# Each post has a curved wing that stiffens it, given as signed degrees around the ball axis.
+HOUSING_WING_DEGREES = (-29.2, 17.3, -30.3)
+HOUSING_WING_INNER_RADIUS_MM = 17.5
+# (height, radius) at each end of the cone that clears the bearing pads inside the posts.
+HOUSING_PAD_RELIEF = ((-14.5, 14.25), (-5.5, 17.6))
 # Sensor cover: a thin disc on two spacers that clear the parts soldered to the board.
-COVER_RADIUS_MM = 22.2
+COVER_RADIUS_MM = 22.33
 COVER_THICKNESS_MM = 1.0
 COVER_SPACER_MM = 3.5
 COVER_SPACER_RADIUS_MM = 5.0
-COVER_CABLE_NOTCH_MM = (14.0, 12.0)
+COVER_SPACER_FILLET_MM = 2.5
+COVER_EDGE_ROUNDING_MM = 2.0
+COVER_SCREW_HEAD_RADIUS_MM = 3.0
+# Rounded opening in the cover's edge for the sensor cable.
+COVER_CABLE_NOTCH = (
+    (12.9, 18.1),
+    (13.4, 17.0),
+    (13.4, 16.4),
+    (13.0, 15.6),
+    (11.1, 14.6),
+    (10.5, 14.2),
+    (10.1, 13.4),
+    (10.0, 12.2),
+    (15.4, -0.4),
+    (16.1, -1.3),
+    (17.3, -1.9),
+    (18.2, -1.9),
+    (20.0, -1.2),
+    (20.9, -1.3),
+    (21.7, -2.0),
+    (22.1, -2.9),
+    (30.0, -2.9),
+    (30.0, 18.1),
+)
 CENTER = ((0.0, 0.0),)
 SCREW_LINE_DEGREES = math.degrees(math.atan2(7.37, 16.97))
 
@@ -107,7 +138,11 @@ def build(
             board_z_mm,
             ring_outer_diameter_mm / 2.0,
         ),
-        "lens_adapter": _build_lens_adapter(lens_adapter_thickness_mm, lens_adapter_clearance_mm),
+        "lens_adapter": _build_lens_adapter(
+            lens_adapter_thickness_mm,
+            lens_adapter_clearance_mm,
+            board_z_mm + lens_adapter_thickness_mm - HOUSING_BOTTOM_Z_MM,
+        ),
         "sensor_cover": _build_sensor_cover(board_z_mm - board_thickness_mm),
     }
 
@@ -129,6 +164,7 @@ def _build_top_housing(ball_radius_mm: float) -> Part:
     from build123d import Sphere
 
     flange_bottom_mm, top_mm = HOUSING_FLANGE_Z_MM
+    opening_mm = ball_radius_mm + HOUSING_BALL_CLEARANCE_MM
     housing = cylinders_at(
         CENTER, HOUSING_FLANGE_RADIUS_MM, flange_bottom_mm, top_mm - flange_bottom_mm
     )
@@ -138,28 +174,84 @@ def _build_top_housing(ball_radius_mm: float) -> Part:
         HOUSING_BAND_BOTTOM_Z_MM,
         flange_bottom_mm - HOUSING_BAND_BOTTOM_Z_MM,
     )
-    height_mm = flange_bottom_mm - HOUSING_BOTTOM_Z_MM
-    posts = cylinders_at(HOUSING_POSTS, HOUSING_POST_RADIUS_MM, HOUSING_BOTTOM_Z_MM, height_mm)
-    housing += posts & cylinders_at(CENTER, HOUSING_BODY_RADIUS_MM, HOUSING_BOTTOM_Z_MM, height_mm)
-    opening_mm = ball_radius_mm + HOUSING_BALL_CLEARANCE_MM
-    housing -= Sphere(opening_mm) + cylinders_at(CENTER, opening_mm, -5.0, 5.0)
+    housing -= cylinders_at(
+        CENTER, HOUSING_WING_INNER_RADIUS_MM, HOUSING_BAND_BOTTOM_Z_MM, -HOUSING_BAND_BOTTOM_Z_MM
+    )
+    for post, wing_degrees in zip(HOUSING_POSTS, HOUSING_WING_DEGREES, strict=True):
+        housing += _housing_post(post, wing_degrees)
+    housing -= Sphere(opening_mm) + cone_between(*HOUSING_PAD_RELIEF)
+    # The opening flares toward the top so the ball drops in easily.
+    bevel_bottom_mm = top_mm - 4.0
+    housing -= cone_between(
+        (bevel_bottom_mm, HOUSING_BEVEL_RADIUS_MM - 4.0 * HOUSING_BEVEL_SLOPE),
+        (top_mm, HOUSING_BEVEL_RADIUS_MM),
+    )
     return housing - cylinders_at(
-        HOUSING_POSTS, BOARD_INSERT_RADIUS_MM, HOUSING_BOTTOM_Z_MM, HOUSING_INSERT_DEPTH_MM
+        HOUSING_POSTS,
+        BOARD_INSERT_RADIUS_MM,
+        HOUSING_BOTTOM_Z_MM,
+        HOUSING_BAND_BOTTOM_Z_MM - HOUSING_BOTTOM_Z_MM,
     )
 
 
-def _build_sensor_cover(board_back_z_mm: float) -> Part:
-    from build123d import Pos
+def _housing_post(center: tuple[float, float], wing_degrees: float) -> Part:
+    """Build one post with its wing, up to the underside of the flange."""
+    from build123d import Axis, Face, Pos, Wire, extrude, fillet
 
-    from print_models.gridfinity import block
+    bottom_mm = HOUSING_BOTTOM_Z_MM
+    height_mm = HOUSING_FLANGE_Z_MM[0] - bottom_mm
+    azimuth = math.atan2(center[1], center[0])
+    reach_mm = 2.0 * HOUSING_BODY_RADIUS_MM
+    ends = (azimuth, azimuth + math.radians(wing_degrees))
+    sector = Face(
+        Wire.make_polygon(
+            [
+                (0.0, 0.0, 0.0),
+                *((reach_mm * math.cos(a), reach_mm * math.sin(a), 0.0) for a in ends),
+            ],
+            close=True,
+        )
+    )
+    wing = Pos(0.0, 0.0, bottom_mm) * extrude(sector, amount=height_mm, dir=(0, 0, 1))
+    wing -= cylinders_at(CENTER, HOUSING_WING_INNER_RADIUS_MM, bottom_mm, height_mm)
+    wing &= cylinders_at(CENTER, HOUSING_BODY_RADIUS_MM, bottom_mm, height_mm)
+    boss = cylinders_at((center,), HOUSING_POST_RADIUS_MM, bottom_mm, height_mm)
+    # Round each part first: the boss nearly touches the outer radius, which breaks a joint fillet.
+    wing, boss = (
+        fillet(part.edges().group_by(Axis.Z)[0], HOUSING_POST_ROUNDING_MM) for part in (wing, boss)
+    )
+    # The boss passes the outer radius by less than 0.1 mm, well inside the case's clearance.
+    return wing + boss
+
+
+def _build_sensor_cover(board_back_z_mm: float) -> Part:
+    from build123d import Axis, Face, Pos, Wire, extrude, fillet
 
     height_mm = COVER_THICKNESS_MM + COVER_SPACER_MM
     bottom_mm = board_back_z_mm - height_mm
-    cover = cylinders_at(CENTER, COVER_RADIUS_MM, bottom_mm, COVER_THICKNESS_MM)
+    disc_top_mm = bottom_mm + COVER_THICKNESS_MM
+    cover = cylinders_at(CENTER, 2.0 * COVER_RADIUS_MM, bottom_mm, COVER_THICKNESS_MM)
     cover += cylinders_at(BOARD_SCREWS, COVER_SPACER_RADIUS_MM, bottom_mm, height_mm)
-    cover &= cylinders_at(CENTER, COVER_RADIUS_MM, bottom_mm, height_mm)
-    cover -= Pos(COVER_RADIUS_MM, 0.0, 0.0) * block(COVER_CABLE_NOTCH_MM, bottom_mm, height_mm)
-    return cover - cylinders_at(BOARD_SCREWS, HOUSING_SCREW_RADIUS_MM + 0.1, bottom_mm, height_mm)
+    corners = [
+        edge
+        for edge in cover.edges()
+        if abs(edge.center().Z - disc_top_mm) < 1e-6 and edge.length < 7.0 * COVER_SPACER_RADIUS_MM
+    ]
+    cover = fillet(corners, COVER_SPACER_FILLET_MM)
+    envelope = cylinders_at(CENTER, COVER_RADIUS_MM, bottom_mm, height_mm)
+    cover &= fillet(envelope.edges().sort_by(Axis.Z)[-1], COVER_EDGE_ROUNDING_MM)
+    notch = Face(Wire.make_polygon([(x, y, bottom_mm) for x, y in COVER_CABLE_NOTCH], close=True))
+    cover -= extrude(notch, amount=COVER_THICKNESS_MM, dir=(0, 0, 1))
+    cover -= cylinders_at(BOARD_SCREWS, HOUSING_SCREW_RADIUS_MM, bottom_mm, height_mm)
+    cover -= cylinders_at(BOARD_SCREWS, COVER_SCREW_HEAD_RADIUS_MM, bottom_mm, COVER_THICKNESS_MM)
+    head = cone_between(
+        (disc_top_mm, COVER_SCREW_HEAD_RADIUS_MM),
+        (
+            disc_top_mm + COVER_SCREW_HEAD_RADIUS_MM - HOUSING_SCREW_RADIUS_MM,
+            HOUSING_SCREW_RADIUS_MM,
+        ),
+    )
+    return cover - [Pos(x_mm, y_mm, 0.0) * head for x_mm, y_mm in BOARD_SCREWS]
 
 
 def _build_ring(
@@ -231,7 +323,9 @@ def _bearing_pocket(radius_mm: float, depth_mm: float) -> Part:
     return revolve(Plane.XZ * Face(Wire([arc, *lines])), Axis.Z)
 
 
-def _build_lens_adapter(thickness_mm: float, clearance_mm: float) -> Part:
+def _build_lens_adapter(
+    thickness_mm: float, clearance_mm: float, housing_overlap_mm: float
+) -> Part:
     from build123d import Axis, Pos
 
     from print_models.gridfinity import block
@@ -240,12 +334,20 @@ def _build_lens_adapter(thickness_mm: float, clearance_mm: float) -> Part:
     adapter -= cylinders_at(
         BOARD_SCREWS + HOUSING_SCREWS, SCREW_BOSS_RADIUS_MM + clearance_mm, 0.0, thickness_mm
     )
+    if housing_overlap_mm + clearance_mm > 0:
+        # The PMW3610 sits closer to the ball than upstream's sensor, so the top of the adapter
+        # reaches between the housing posts.
+        relief_mm = housing_overlap_mm + clearance_mm
+        adapter -= cylinders_at(
+            HOUSING_POSTS,
+            HOUSING_POST_RADIUS_MM + clearance_mm,
+            thickness_mm - relief_mm,
+            relief_mm,
+        )
     bottom_mm = 0.0
     for length_mm, width_mm, height_mm in LENS_WINDOW_STEPS:
         step_mm = thickness_mm - bottom_mm if height_mm is None else height_mm
-        window = Pos(0.0, LENS_WINDOW_OFFSET_MM, 0.0) * block(
-            (width_mm, length_mm), bottom_mm, step_mm
-        )
+        window = Pos(*LENS_WINDOW_CENTER_MM, 0.0) * block((width_mm, length_mm), bottom_mm, step_mm)
         adapter -= window.rotate(Axis.Z, SCREW_LINE_DEGREES)
         bottom_mm += step_mm
     return adapter

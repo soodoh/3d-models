@@ -1,110 +1,228 @@
-"""Parametric handwired case for a 3x5 Charybdis Nano split keyboard."""
+"""Charybdis Nano split keyboard case that matches the Bastard Keyboards v3 parts."""
 
 from __future__ import annotations
 
 import math
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import TYPE_CHECKING
 
+from print_models.models import _charybdis_nano_outline as outline
+from print_models.models._charybdis_nano_outline import FreeStation, KeyName, Point, Station
 from print_models.solids import cone_between, cylinders_at
 
 if TYPE_CHECKING:
-    from build123d import Part, Solid, Wire
+    from build123d import Part, Solid
 
 NAME = "charybdis_nano_case"
-DESCRIPTION = "Handwired Charybdis Nano halves, bottom plates, and rear controller holders."
+DESCRIPTION = "Charybdis Nano halves and bottom plates that match the upstream v3 and V4 parts."
 PARAMETERS = {
-    "row_spacing_mm": 21.8,
-    "row_rise_mm": 2.6,
-    "row_tilt_degrees": 14.5,
-    "column_spread_mm": 0.0,
-    "thumb_offset_x_mm": 0.0,
-    "thumb_offset_y_mm": 0.0,
-    "thumb_offset_z_mm": 0.0,
     "switch_opening_mm": 13.9,
-    "wall_thickness_mm": 3.0,
-    "floor_z_mm": -14.0,
-    "bottom_plate_thickness_mm": 2.5,
-    "fit_clearance_mm": 0.25,
+    "insert_hole_diameter_mm": 5.5,
+    "bottom_plate_thickness_mm": 2.0,
 }
 PRINT_NOTES = (
     "Print the cases upright with supports under the key wells and ball seat, and the bottom "
-    "plates and holders flat. Glue the trackball top housing into its seat. The controller holder "
-    "slides into the rear opening from below and the bottom plate keeps it there. Use M4 heat-set "
-    "inserts (6 mm wide, 5 mm long) and M4x8 countersunk screws. Key positions and the ball seat "
-    "are derived from the Bastard Keyboards Charybdis Nano and Skeletyl by Quentin Lebastard, "
-    "CC BY-NC-SA 4.0; keep that attribution and license for redistributed derivatives."
+    "plates flat with the countersinks on the bed. Glue the trackball top housing into its seat. "
+    "The rear opening and its two inner tabs take the upstream Splinktegrated USB-C and audio jack "
+    "adapters. Use M4 heat-set inserts (6 mm wide, 4 mm long) and M4 countersunk screws. The "
+    "dimensions are derived from the Bastard Keyboards Charybdis Nano and Skeletyl by Quentin "
+    "Lebastard, CC BY-NC-SA 4.0; keep that attribution and license for redistributed derivatives."
 )
 
 Vector = tuple[float, float, float]
 
-# Middle-row key of each column: x, y, z, and roll, from the index column to the pinky column.
-# The thumb is toward -X and the back of the keyboard toward +Y; the left half is mirrored.
+# Top center of each column's middle key, its local X axis, and its normal, from the index column
+# to the pinky column. The left half uses the same columns and is mirrored after it is built.
 COLUMNS = (
-    (-84.38, 27.42, 17.12, 25.1),
-    (-64.96, 26.78, 9.15, 20.1),
-    (-46.26, 30.01, -1.67, 15.1),
-    (-23.94, 26.38, -1.88, 10.1),
-    (-2.06, 14.64, 0.81, 5.1),
+    ((-83.461, 27.527, 19.076), (0.9056, -0.0027, -0.4241), (0.4240, -0.0092, 0.9056)),
+    ((-64.209, 26.917, 11.182), (0.9391, -0.0087, -0.3434), (0.3435, 0.0072, 0.9391)),
+    ((-45.690, 30.118, 0.416), (0.9655, -0.0041, -0.2604), (0.2603, -0.0097, 0.9655)),
+    ((-23.552, 26.486, 0.254), (0.9845, -0.0041, -0.1752), (0.1752, -0.0097, 0.9845)),
+    ((-1.863, 14.777, 2.959), (0.9960, -0.0057, -0.0887), (0.0887, 0.0077, 0.9960)),
 )
 ROWS = (-1, 0, 1)
-# Thumb keys from the outside in: center, direction of local X, and plate normal.
-THUMB_KEYS = (
-    ((-98.46, -34.22, 8.35), (0.6879, 0.4946, 0.5312), (-0.4102, -0.3388, 0.8467)),
-    ((-83.06, -24.95, 18.47), (0.7888, 0.4027, 0.4644), (-0.3421, -0.3402, 0.8759)),
-    ((-63.67, -18.30, 27.20), (0.9229, 0.1567, 0.3517), (-0.2902, -0.3174, 0.9028)),
+ROW_SPACING_MM = 21.28
+ROW_RISE_MM = 2.71
+ROW_TILT_DEGREES = 14.5
+# Thumb keys from the outside in. Upstream places them slightly differently on each half.
+RIGHT_THUMB_KEYS = (
+    ((-99.267, -35.046, 10.182), (0.6891, 0.4956, 0.5287), (-0.4078, -0.3379, 0.8483)),
+    ((-83.728, -25.785, 20.348), (0.7888, 0.4027, 0.4644), (-0.3421, -0.3402, 0.8759)),
 )
-PLATE_TOP_MM = 2.2
-PLATE_BOTTOM_MM = -1.8
+LEFT_THUMB_KEYS = (
+    ((-99.518, -34.837, 10.073), (0.6886, 0.4952, 0.5297), (-0.4087, -0.3384, 0.8476)),
+    ((-83.977, -25.575, 20.239), (0.7888, 0.4027, 0.4644), (-0.3421, -0.3402, 0.8759)),
+    ((-64.325, -18.870, 29.187), (0.9229, 0.1567, 0.3517), (-0.2901, -0.3174, 0.9028)),
+)
+
+PLATE_MM = 4.0
 KEY_HALF_MM = 9.5
-# The cavity stops short of the plate edge so the webs between stepped columns stay thick.
-CAVITY_HALF_MM = 7.8
-CLIP_PLATE_MM = 1.5
-KEYCAP_SIZE_MM = 18.6
-KEYCAP_BOTTOM_MM = PLATE_TOP_MM + 2.5
-SWITCH_DEPTH_MM = 8.3
+REAR_EDGE_MM = 10.5
+CLIP_PLATE_MM = 1.3
+CLIP_NOTCH_MM = (5.0, 0.5)
+KEYCAP_BOTTOM_MM = 2.5
+
+BASE_Z_MM = -8.0
+FOOT_TOP_Z_MM = -4.0
+# The low foot around each screw boss blends into the walls within this distance.
+FOOT_REACH_MM = 13.5
+LEFT_EDGE_TOP_Z_MM = 5.5
+PINKY_EDGE_TOP_Z_MM = -1.0
+FRONT_WALL_TOP_Z_MM = 0.0
 
 BALL_CENTER = (-49.29, -32.04, 23.79)
 BALL_AXIS = (-0.5, 0.0, math.sqrt(3.0) / 2.0)
 BALL_SEAT_RADIUS_MM = 23.0
-BALL_LIP_RADIUS_MM = 21.5
+BALL_LIP_RADIUS_MM = 21.0
+BALL_RING_RADIUS_MM = 26.0
 # Distances from the ball center along the seat axis.
 BALL_SEAT_BOTTOM_MM = -5.0
 BALL_FLANGE_STOP_MM = -1.0
 BALL_LIP_TOP_MM = 1.0
-BALL_ASSEMBLY_BOTTOM_MM = -30.0
-
-INSERT_RADIUS_MM = 2.75
-INSERT_DEPTH_MM = 7.0
-SCREW_POST_RADIUS_MM = 5.2
-SCREW_POST_HEIGHT_MM = 8.0
-SCREW_RADIUS_MM = 2.2
-SCREW_HEAD_RADIUS_MM = 4.2
-# Each screw follows the key column (or the thumb cluster) whose wall supports it.
-THUMB = "thumb"
-SHARED_SCREWS = (
-    (3.2, -11.5, 4),
-    (3.2, 41.5, 4),
-    (-28.0, 53.5, 3),
-    (-88.0, 1.0, 0),
-    (-101.0, -36.0, THUMB),
+# Pads where the two rear legs and the thumb wall meet the ring, as (x, y) in the ring's plane at
+# each distance along its axis. The ball seat is cut out of them afterward.
+RING_PADS = (
+    (
+        (-5.0, ((-2.5, 25.0), (-2.3, 28.6), (7.5, 27.9), (9.0, 25.0))),
+        (-0.5, ((-1.0, 25.0), (-0.3, 28.1), (7.8, 27.5), (9.5, 25.0))),
+        (0.8, ((-0.5, 25.0), (-0.3, 27.0), (8.0, 26.3), (9.0, 25.0))),
+    ),
+    (
+        (-5.0, ((14.0, 24.5), (15.5, 25.8), (28.2, 18.6), (28.5, 16.5), (26.0, 11.0), (25.5, 8.0))),
+        (-0.5, ((14.5, 24.0), (16.5, 25.5), (28.3, 18.3), (28.8, 16.5), (26.0, 11.0), (25.5, 8.0))),
+        (0.8, ((14.0, 24.0), (15.5, 25.0), (27.6, 17.5), (28.0, 16.0), (25.7, 11.0), (25.0, 8.0))),
+    ),
+    (
+        (-5.0, ((-26.5, -22.0), (-26.0, -24.2), (-22.0, -24.5), (-2.0, -25.9), (-24.0, -10.0))),
+        (-0.5, ((-23.0, -21.0), (-21.0, -24.2), (-12.0, -24.8), (-2.0, -25.8), (-24.0, -11.0))),
+        (0.8, ((-19.5, -22.0), (-18.0, -23.7), (-2.0, -25.1), (-23.0, -10.0))),
+    ),
 )
-RIGHT_SCREWS = (*SHARED_SCREWS, (-68.5, -31.0, THUMB))
-LEFT_SCREWS = (*SHARED_SCREWS, (-58.0, -22.0, THUMB))
 
-BAY_LEFT_MM = -96.0
-BAY_RIGHT_MM = -53.0
-BAY_BACK_Y_MM = 64.0
-BAY_HEIGHT_MM = 17.0
-PORT_CENTER_X_MM = -74.5
-PORT_WIDTH_MM = 31.0
-PORT_HEIGHT_MM = 12.0
+SHARED_SCREWS = ((-94.0, 8.0), (-9.0, 53.0), (6.0, -15.98))
+RIGHT_SCREWS = (*SHARED_SCREWS, (-66.0, -46.0))
+LEFT_SCREWS = (*SHARED_SCREWS, (-51.6, -14.0))
+SCREW_RADIUS_MM = 2.1
+SCREW_HEAD_RADIUS_MM = 4.0
+RIGHT_FEET = ((-103.0, -37.0), (-92.32, 57.62), (-67.0, -4.0), (5.06, 47.04), (5.65, -4.76))
+LEFT_FEET = ((-105.0, -35.0), (-90.61, 57.41), (-59.62, -22.06), (3.76, 45.58), (5.0, -5.0))
+FOOT_RADIUS_MM = 5.25
+FOOT_DEPTH_MM = 1.0
+
+# Tabs behind the rear opening hold the upstream port adapters.
+ADAPTER_TABS = (
+    ((-93.73, 30.6), ((-99.5, 22.0), (-99.5, 39.0))),
+    ((-59.07, 58.87), ((-62.73, 64.5), (-50.0, 65.0))),
+)
+# (x, y, top z) of the insert holes. Upstream's left half has one slightly moved, blind hole.
+RIGHT_TAB_HOLES = ((-93.73, 30.6, 0.65), (-59.07, 58.87, 0.65))
+LEFT_TAB_HOLES = ((-94.14, 30.6, 0.0), (-59.07, 58.87, 0.65))
+TAB_RADIUS_MM = 5.0
+TAB_Z_MM = (-3.75, 0.25)
+# Left end of the wall around the rear opening, as (x, y), before the opening is cut.
+PORT_JAMB = (
+    (-94.3, 62.0),
+    (-92.63, 62.47),
+    (-91.13, 62.62),
+    (-88.0, 62.65),
+    (-88.0, 66.59),
+    (-90.2, 66.6),
+    (-92.5, 66.5),
+    (-94.3, 66.2),
+)
+PORT_JAMB_Z_MM = (-1.0, 5.5)
+# Cuts for the rear opening as (first y, last y, outline seen from the back as (x, z)).
+PORT_CUTS = (
+    # The opening itself.
+    (
+        60.0,
+        72.0,
+        (
+            (-94.28, -9.0),
+            (-94.28, -0.93),
+            (-89.95, 4.0),
+            (-65.25, 4.0),
+            (-63.58, 2.1),
+            (-63.58, -9.0),
+        ),
+    ),
+    # Rabbet behind the top edge.
+    (
+        60.0,
+        63.67,
+        (
+            (-94.28, -9.0),
+            (-94.28, -0.93),
+            (-88.18, 6.0),
+            (-64.88, 6.0),
+            (-64.38, 5.9),
+            (-63.96, 5.62),
+            (-63.68, 5.19),
+            (-63.58, 4.7),
+            (-63.58, -9.0),
+        ),
+    ),
+    # Clearance for the adapter at its two sides, then beside the tab.
+    (60.0, 64.67, ((-65.0, -5.5), (-65.0, 3.0), (-62.73, 3.0), (-62.73, -5.5))),
+    (60.0, 64.67, ((-92.63, 0.95), (-92.63, 2.4), (-91.36, 2.4))),
+    (53.0, 62.2, ((-66.0, -5.5), (-66.0, 2.0), (-62.81, 2.0), (-62.81, -5.5))),
+    # Shallow relief for the adapter's flange on the outside.
+    (66.07, 72.0, ((-93.98, -0.58), (-93.98, 1.99), (-92.48, 3.7), (-90.21, 3.7))),
+)
+# Arched openings between the index column and the thumb, seen from the side as (y, z).
+RIGHT_SIDE_OPENING = (
+    (-3.7, 10.3),
+    (-2.8, 12.2),
+    (-2.6, 14.0),
+    (-2.9, 16.0),
+    (-3.5, 18.0),
+    (-4.3, 20.0),
+    (-5.2, 22.0),
+    (-7.2, 24.5),
+    (-17.8, 24.5),
+    (-17.8, 20.0),
+    (-16.8, 17.8),
+    (-16.0, 15.3),
+    (-15.0, 14.1),
+    (-13.0, 12.2),
+    (-11.0, 10.8),
+    (-9.0, 9.6),
+    (-7.0, 8.9),
+    (-5.8, 9.0),
+)
+LEFT_SIDE_OPENING = (
+    (1.3, 9.0),
+    (1.5, 10.0),
+    (1.2, 12.0),
+    (0.4, 14.0),
+    (-0.5, 16.0),
+    (-1.7, 18.0),
+    (-3.0, 20.0),
+    (-4.3, 22.0),
+    (-6.6, 24.5),
+    (-17.8, 24.5),
+    (-17.8, 20.0),
+    (-16.8, 17.5),
+    (-16.0, 14.6),
+    (-15.0, 13.4),
+    (-13.0, 11.5),
+    (-11.0, 10.0),
+    (-9.0, 8.6),
+    (-7.0, 7.3),
+    (-5.0, 5.9),
+    (-3.0, 5.5),
+    (-1.0, 6.2),
+    (0.8, 8.0),
+)
+
+CURVE_STEPS = 8
 
 
 @dataclass(frozen=True)
 class Key:
-    """Pose of one switch plate."""
+    """Pose of one switch plate, measured from the center of its top face."""
 
     center: Vector
     x_axis: Vector
@@ -119,431 +237,393 @@ class Key:
 
 
 def build(
-    row_spacing_mm: float = 21.8,
-    row_rise_mm: float = 2.6,
-    row_tilt_degrees: float = 14.5,
-    column_spread_mm: float = 0.0,
-    thumb_offset_x_mm: float = 0.0,
-    thumb_offset_y_mm: float = 0.0,
-    thumb_offset_z_mm: float = 0.0,
     switch_opening_mm: float = 13.9,
-    wall_thickness_mm: float = 3.0,
-    floor_z_mm: float = -14.0,
-    bottom_plate_thickness_mm: float = 2.5,
-    fit_clearance_mm: float = 0.25,
+    insert_hole_diameter_mm: float = 5.5,
+    bottom_plate_thickness_mm: float = 2.0,
 ) -> dict[str, Part]:
-    """Build both halves with their bottom plates and controller holders."""
+    """Build both halves with their bottom plates."""
     from build123d import Plane
 
-    grid, thumbs = key_layout(
-        row_spacing_mm=row_spacing_mm,
-        row_rise_mm=row_rise_mm,
-        row_tilt_degrees=row_tilt_degrees,
-        column_spread_mm=column_spread_mm,
-        thumb_offset=(thumb_offset_x_mm, thumb_offset_y_mm, thumb_offset_z_mm),
-    )
-    _validate(
-        keys=[*grid.values(), *thumbs],
-        switch_opening_mm=switch_opening_mm,
-        wall_thickness_mm=wall_thickness_mm,
-        floor_z_mm=floor_z_mm,
-        bottom_plate_thickness_mm=bottom_plate_thickness_mm,
-        fit_clearance_mm=fit_clearance_mm,
-    )
-    right, right_plate = _build_half(
-        grid,
-        thumbs[:2],
-        True,
-        switch_opening_mm,
-        wall_thickness_mm,
-        floor_z_mm,
-        bottom_plate_thickness_mm,
-    )
-    left, left_plate = _build_half(
-        grid,
-        thumbs,
-        False,
-        switch_opening_mm,
-        wall_thickness_mm,
-        floor_z_mm,
-        bottom_plate_thickness_mm,
-    )
-    port_shift_mm = grid[0, 0].center[0] - COLUMNS[0][0]
-    holder = _build_holder(floor_z_mm, wall_thickness_mm, fit_clearance_mm, port_shift_mm)
+    _validate(switch_opening_mm, insert_hole_diameter_mm, bottom_plate_thickness_mm)
+    insert_radius_mm = insert_hole_diameter_mm / 2.0
+    right = _build_case(True, switch_opening_mm, insert_radius_mm)
+    left = _build_case(False, switch_opening_mm, insert_radius_mm)
     return {
         "right_case": right,
         "left_case": left.mirror(Plane.YZ),
-        "right_bottom_plate": right_plate,
-        "left_bottom_plate": left_plate.mirror(Plane.YZ),
-        "right_controller_holder": holder,
-        "left_controller_holder": holder.mirror(Plane.YZ),
+        "right_bottom_plate": _build_bottom_plate(True, bottom_plate_thickness_mm),
+        "left_bottom_plate": _build_bottom_plate(False, bottom_plate_thickness_mm).mirror(Plane.YZ),
     }
 
 
-def key_layout(
-    *,
-    row_spacing_mm: float = 21.8,
-    row_rise_mm: float = 2.6,
-    row_tilt_degrees: float = 14.5,
-    column_spread_mm: float = 0.0,
-    thumb_offset: Vector = (0.0, 0.0, 0.0),
-) -> tuple[dict[tuple[int, int], Key], list[Key]]:
-    """Return the finger keys by (column, row) and the thumb keys, in right-half coordinates."""
-    grid = {}
-    for column, (x, y, z, roll_degrees) in enumerate(COLUMNS):
-        roll = math.radians(roll_degrees)
-        x_axis = (math.cos(roll), 0.0, -math.sin(roll))
-        up = (math.sin(roll), 0.0, math.cos(roll))
-        spread = column_spread_mm * (column - (len(COLUMNS) - 1))
+def key_layout(has_ball: bool) -> dict[KeyName, Key]:
+    """Return one half's keys by (column, row) or thumb name, in right-half coordinates."""
+    keys: dict[KeyName, Key] = {}
+    tilt = math.radians(ROW_TILT_DEGREES)
+    for column, (center, x_axis, normal) in enumerate(COLUMNS):
+        middle = Key(center, _unit(x_axis), _unit(normal))
         for row in ROWS:
-            tilt = math.radians(row_tilt_degrees) * row
-            center = _combine(
-                (x + spread, y, z),
-                (row * row_spacing_mm, (0.0, 1.0, 0.0)),
-                (abs(row) * row_rise_mm, up),
+            keys[column, row] = Key(
+                middle.point(0.0, row * ROW_SPACING_MM, abs(row) * ROW_RISE_MM),
+                middle.x_axis,
+                _combine(
+                    (0.0, 0.0, 0.0),
+                    (-math.sin(tilt * row), middle.y_axis),
+                    (math.cos(tilt * row), middle.normal),
+                ),
             )
-            normal = _combine((0, 0, 0), (-math.sin(tilt), (0, 1, 0)), (math.cos(tilt), up))
-            grid[column, row] = Key(center, x_axis, normal)
-    offset = _combine(thumb_offset, (-column_spread_mm * (len(COLUMNS) - 1), (1.0, 0.0, 0.0)))
-    thumbs = []
-    for center, x_axis, normal in THUMB_KEYS:
-        normal = _unit(normal)
-        x_axis = _unit(_combine(x_axis, (-_dot(x_axis, normal), normal)))
-        thumbs.append(Key(_combine(center, (1.0, offset)), x_axis, normal))
-    return grid, thumbs
+    for index, (center, x_axis, normal) in enumerate(
+        RIGHT_THUMB_KEYS if has_ball else LEFT_THUMB_KEYS
+    ):
+        keys[f"t{index}"] = Key(center, _unit(x_axis), _unit(normal))
+    return keys
 
 
-def screw_positions(
-    has_ball: bool, grid: dict[tuple[int, int], Key], thumbs: Sequence[Key]
-) -> list[tuple[float, float]]:
-    """Return the bottom-plate screws of one half, moved along with the keys they sit beside."""
-    positions = []
-    for x, y, anchor in RIGHT_SCREWS if has_ball else LEFT_SCREWS:
-        if anchor == THUMB:
-            moved, original = thumbs[0].center, THUMB_KEYS[0][0]
-        else:
-            moved, original = grid[anchor, 0].center, COLUMNS[anchor]
-        positions.append((x + moved[0] - original[0], y + moved[1] - original[1]))
-    return positions
+def _build_case(has_ball: bool, switch_opening_mm: float, insert_radius_mm: float) -> Part:
+    from build123d import Part
 
-
-def _build_half(
-    grid: dict[tuple[int, int], Key],
-    thumbs: Sequence[Key],
-    has_ball: bool,
-    switch_opening_mm: float,
-    wall_mm: float,
-    floor_z_mm: float,
-    plate_mm: float,
-) -> tuple[Part, Part]:
-    from build123d import Axis, Face, Kind, Part, Pos, extrude
-
-    outer = Part() + _pieces(grid, thumbs, has_ball, wall_mm, floor_z_mm)
-    inner = Part() + _pieces(grid, thumbs, has_ball, 0.0, floor_z_mm - 1.0)
-    shift_mm = grid[0, 0].center[0] - COLUMNS[0][0]
-    bay = _box(
-        BAY_LEFT_MM + shift_mm,
-        BAY_RIGHT_MM + shift_mm,
-        40.0,
-        BAY_BACK_Y_MM,
-        floor_z_mm,
-        BAY_HEIGHT_MM,
-    )
-    bay_inner = _box(
-        BAY_LEFT_MM + shift_mm + wall_mm,
-        BAY_RIGHT_MM + shift_mm - wall_mm,
-        40.0,
-        BAY_BACK_Y_MM - wall_mm,
-        floor_z_mm - 1.0,
-        BAY_HEIGHT_MM + 1.0 - wall_mm,
-    )
-    outer += bay
-    slab = outer & _box(-200, 200, -200, 200, floor_z_mm, 0.5)
-    footprint = slab.faces().sort_by(Axis.Z)[0].outer_wire()
-    # Shrinking the footprint keeps every vertical wall at full thickness where columns step.
-    inset = _simplify(footprint).offset_2d(-wall_mm, Kind.ARC)
-    limit = Pos(0, 0, -1) * extrude(Face(inset), amount=120, dir=(0, 0, 1))
-    cavity = (inner + bay_inner) & limit
-    screws = screw_positions(has_ball, grid, thumbs)
-    posts = cylinders_at(screws, SCREW_POST_RADIUS_MM, floor_z_mm, SCREW_POST_HEIGHT_MM)
-    shell = outer - cavity + (posts & outer)
-
-    cuts = []
-    for key in [*grid.values(), *thumbs]:
-        cuts.extend(_switch_cuts(key, switch_opening_mm))
-    cuts.append(cylinders_at(screws, INSERT_RADIUS_MM, floor_z_mm, INSERT_DEPTH_MM))
-    cuts.append(
-        _box(
-            PORT_CENTER_X_MM + shift_mm - PORT_WIDTH_MM / 2.0,
-            PORT_CENTER_X_MM + shift_mm + PORT_WIDTH_MM / 2.0,
-            BAY_BACK_Y_MM - wall_mm - 1.0,
-            BAY_BACK_Y_MM + 1.0,
-            floor_z_mm - 1.0,
-            PORT_HEIGHT_MM + 1.0,
-        )
-    )
+    keys = key_layout(has_ball)
+    bodies = [*_key_plates(keys, has_ball), *_base_walls(has_ball)]
+    thumb_wall = outline.RIGHT_THUMB_WALL if has_ball else outline.LEFT_THUMB_WALL
+    walls = [
+        thumb_wall,
+        outline.REAR_WALL,
+        outline.PINKY_WALL,
+    ]
+    if not has_ball:
+        walls += [
+            outline.LEFT_THUMB_END_WALL,
+            outline.LEFT_MIDDLE_WALL,
+            outline.LEFT_RING_WALL,
+        ]
+    for wall in walls:
+        bodies += _curved_wall(wall, keys)
+    side = [
+        *_curved_wall(outline.INDEX_WALL, keys),
+        *_curved_wall((*outline.THUMB_BRIDGE, thumb_wall[0]), keys),
+    ]
+    bodies.append(Part() + side - _side_cut(has_ball))
+    bodies.append(_rear_corner(keys))
     if has_ball:
-        cuts.append(
-            _ball_cylinder(BALL_SEAT_RADIUS_MM, BALL_SEAT_BOTTOM_MM - 1.0, BALL_FLANGE_STOP_MM)
-        )
-        cuts.append(_ball_cylinder(BALL_LIP_RADIUS_MM, BALL_FLANGE_STOP_MM - 1.0, 40.0))
-    case = shell - cuts
-    if len(case.solids()) != 1:
-        raise ValueError("this layout leaves a screw post or wall detached from the case")
+        bodies += _ball_supports(keys)
+    case = Part() + bodies
 
-    plate = extrude(Face(footprint), amount=plate_mm, dir=(0, 0, -1))
-    bottom_z_mm = floor_z_mm - plate_mm
-    head_depth_mm = SCREW_HEAD_RADIUS_MM - SCREW_RADIUS_MM
-    plate -= cylinders_at(screws, SCREW_RADIUS_MM, bottom_z_mm, plate_mm)
-    screw_head = cone_between(
-        (bottom_z_mm, SCREW_HEAD_RADIUS_MM), (bottom_z_mm + head_depth_mm, SCREW_RADIUS_MM)
-    )
-    return case, plate - [Pos(x_mm, y_mm, 0.0) * screw_head for x_mm, y_mm in screws]
+    screws = RIGHT_SCREWS if has_ball else LEFT_SCREWS
+    tab_holes = RIGHT_TAB_HOLES if has_ball else LEFT_TAB_HOLES
+    # Upstream leaves out the front clip notch on the right half's thumb keys.
+    cuts = [
+        _switch_cut(key, switch_opening_mm, not (has_ball and isinstance(name, str)))
+        for name, key in keys.items()
+    ]
+    cuts += [
+        cylinders_at(screws, insert_radius_mm, BASE_Z_MM - 1.0, 5.5),
+        *(_rear_cut(profile, y_min, y_max) for y_min, y_max, profile in PORT_CUTS),
+    ]
+    hole_bottom_mm = TAB_Z_MM[0] - 0.1
+    cuts += [
+        cylinders_at(((x, y),), insert_radius_mm, hole_bottom_mm, top - hole_bottom_mm)
+        for x, y, top in tab_holes
+    ]
+    if has_ball:
+        cuts += _ball_cuts()
+    return case - cuts
 
 
-def _pieces(
-    grid: dict[tuple[int, int], Key],
-    thumbs: Sequence[Key],
-    has_ball: bool,
-    wall_mm: float,
-    floor_z_mm: float,
-) -> list[Solid]:
-    """Return convex columns that fill the case, or its cavity when the wall is zero."""
-    levels = (PLATE_TOP_MM, PLATE_BOTTOM_MM) if wall_mm else (PLATE_BOTTOM_MM,)
-    last_column = len(COLUMNS) - 1
+def _key_plates(keys: dict[KeyName, Key], has_ball: bool) -> list[Solid]:
+    """Return the switch plates, the joints between rows, and the webs between columns."""
+    front_mm = (12.4, 12.4, 11.6, 11.5, 9.5) if has_ball else (12.4, 12.4, 9.5, 9.5, 9.5)
     pieces = []
 
-    def corner(key: Key, x: int, y: int, x_open: bool, y_open: bool) -> list[Vector]:
-        shared_mm = KEY_HALF_MM if wall_mm else CAVITY_HALF_MM
-        x_mm = x * (KEY_HALF_MM + wall_mm if x_open else shared_mm)
-        y_mm = y * (KEY_HALF_MM + wall_mm if y_open else shared_mm)
-        return [key.point(x_mm, y_mm, z) for z in levels]
+    def edge(key: KeyName, x: float, y: float) -> list[Vector]:
+        return [keys[key].point(x, y, z) for z in (0.0, -PLATE_MM)]
 
-    def finger(column: int, row: int, x: int, y: int) -> list[Vector]:
-        x_open = column == (0 if x < 0 else last_column)
-        beside_thumb = not wall_mm and y < 0 and column < 2
-        return corner(grid[column, row], x, y, x_open, row == y and not beside_thumb)
+    def side(key: tuple[int, int], x: float) -> list[Vector]:
+        column, row = key
+        front = -front_mm[column] if row < 0 else -KEY_HALF_MM
+        back = REAR_EDGE_MM if row > 0 else KEY_HALF_MM
+        return [*edge(key, x, front), *edge(key, x, back)]
 
-    def thumb(index: int, x: int, y: int) -> list[Vector]:
-        x_open = index == (0 if x < 0 else len(thumbs) - 1)
-        return corner(thumbs[index], x, y, x_open, bool(wall_mm) or y < 0)
-
-    def add(*corners: Iterable[Vector]) -> None:
-        # The tilted ball housing would otherwise reach below the floor.
-        points = [(x, y, max(z, floor_z_mm)) for group in corners for x, y, z in group]
-        pieces.append(_column(points, floor_z_mm))
-
-    sides = (-1, 1)
-    for column in range(last_column + 1):
+    for column in range(len(COLUMNS)):
         for row in ROWS:
-            add(*(finger(column, row, x, y) for x in sides for y in sides))
-            if row < ROWS[-1]:
-                add(
-                    *(finger(column, row, x, 1) for x in sides),
-                    *(finger(column, row + 1, x, -1) for x in sides),
-                )
-            if column < last_column:
-                add(
-                    *(finger(column, row, 1, y) for y in sides),
-                    *(finger(column + 1, row, -1, y) for y in sides),
-                )
-            if column < last_column and row < ROWS[-1]:
-                add(
-                    finger(column, row, 1, 1),
-                    finger(column + 1, row, -1, 1),
-                    finger(column, row + 1, 1, -1),
-                    finger(column + 1, row + 1, -1, -1),
-                )
+            pieces.append(
+                _hull([*side((column, row), -KEY_HALF_MM), *side((column, row), KEY_HALF_MM)])
+            )
+        for row in ROWS[:-1]:
+            corners = [edge((column, row), x, KEY_HALF_MM) for x in (-KEY_HALF_MM, KEY_HALF_MM)]
+            corners += [
+                edge((column, row + 1), x, -KEY_HALF_MM) for x in (-KEY_HALF_MM, KEY_HALF_MM)
+            ]
+            pieces.append(_hull([point for corner in corners for point in corner]))
 
-    for index in range(len(thumbs)):
-        add(*(thumb(index, x, y) for x in sides for y in sides))
-        if index:
-            add(*(thumb(index - 1, 1, y) for y in sides), *(thumb(index, -1, y) for y in sides))
-    front = ROWS[0]
-    add(finger(0, front, -1, -1), thumb(0, -1, 1), thumb(0, 1, 1), thumb(1, -1, 1))
-    add(finger(0, front, -1, -1), finger(0, front, 1, -1), thumb(1, -1, 1), thumb(1, 1, 1))
-    if not has_ball:
-        add(finger(0, front, 1, -1), finger(1, front, -1, -1), thumb(1, 1, 1), thumb(2, -1, 1))
-        add(finger(1, front, -1, -1), finger(1, front, 1, -1), thumb(2, -1, 1), thumb(2, 1, 1))
-        return pieces
+    # Neighboring columns are joined at the back row, and at the front row where nothing is open.
+    webs = [(1, 1), (2, 1), (3, 1), (0, -1), (1, -1)]
+    if has_ball:
+        webs.append((3, -1))
+    for column, row in webs:
+        pieces.append(
+            _hull([*side((column, row), KEY_HALF_MM), *side((column + 1, row), -KEY_HALF_MM)])
+        )
 
-    # Ball housing: the seat plus the tilted space for the sensor assembly below it.
-    radius_mm = BALL_SEAT_RADIUS_MM + wall_mm
-    top_mm = BALL_LIP_TOP_MM if wall_mm else BALL_SEAT_BOTTOM_MM
-    add(_ball_ring(radius_mm, top_mm), _ball_ring(radius_mm, BALL_ASSEMBLY_BOTTOM_MM))
-    # Close the gaps between the housing, the front row, and the thumb keys.
-    for column in (1, 2, 3):
-        edge = [*finger(column, front, -1, -1), *finger(column, front, 1, -1)]
-        if column == 3 and not wall_mm:
-            # Leave a wall where the cavity ends beside the pinky column.
-            edge[-1] = grid[column, front].point(KEY_HALF_MM - 4.0, -KEY_HALF_MM, levels[0])
-        add(edge, [(x, y - 14.0, z) for x, y, z in edge])
-    for column in (1, 2):
-        edge = [*finger(column, front, 1, -1), *finger(column + 1, front, -1, -1)]
-        add(edge, [(x, y - 14.0, z) for x, y, z in edge])
-    edge = [*finger(0, front, 1, -1), *finger(1, front, -1, -1)]
-    front_edge = [(x, y - 14.0, z) for x, y, z in edge[-len(levels) :]]
-    add(edge, front_edge, thumb(1, 1, 1))
-    low_side = [p for p in _ball_ring(radius_mm, top_mm) if p[0] < BALL_CENTER[0] - 14.0]
-    add(thumb(1, 1, 1), thumb(1, 1, -1), low_side)
-    back_edge = [*finger(1, front, 1, -1), *finger(2, front, -1, -1)]
-    add(front_edge, [(x, y - 14.0, z) for x, y, z in back_edge], low_side)
-    if wall_mm:
-        corner_edge = finger(3, front, 1, -1)
-        add(corner_edge, finger(4, front, -1, -1), [(x, y - 14.0, z) for x, y, z in corner_edge])
-    else:
-        # Overlap the cavity sections that only meet edge to edge, or thin curtains remain.
-        thumb_side = [*finger(0, front, 1, -1), *finger(1, front, -1, -1), *thumb(1, 1, 1)]
-        for ends in ([*finger(0, front, -1, -1), *thumb(1, -1, 1)], low_side):
-            joint = [*thumb_side, *front_edge, *ends]
-            add([(x, y, z - 1.0) for x, y, z in joint])
+    thumbs = [name for name in keys if isinstance(name, str)]
+    half = KEY_HALF_MM
+    last_edge_mm = 11.5 if has_ball else 8.5
+    for name in thumbs:
+        xs = (-half, last_edge_mm if name == thumbs[-1] else half)
+        pieces.append(_hull([p for x in xs for y in (-half, half) for p in edge(name, x, y)]))
+    for first, second in pairwise(thumbs):
+        pieces.append(
+            _hull(
+                [p for y in (-half, half) for p in (*edge(first, half, y), *edge(second, -half, y))]
+            )
+        )
     return pieces
 
 
-def _switch_cuts(key: Key, opening_mm: float) -> list[Part]:
-    clip_top_mm = PLATE_TOP_MM - CLIP_PLATE_MM
-    return [
-        _key_box(key, opening_mm, opening_mm, PLATE_BOTTOM_MM - 3.0, KEYCAP_BOTTOM_MM + 0.1),
-        _key_box(key, 5.0, opening_mm + 1.6, PLATE_BOTTOM_MM - 3.0, clip_top_mm),
-        _key_box(key, 15.8, 15.8, PLATE_TOP_MM, KEYCAP_BOTTOM_MM + 0.1),
-        _key_box(key, KEYCAP_SIZE_MM, KEYCAP_SIZE_MM, KEYCAP_BOTTOM_MM, KEYCAP_BOTTOM_MM + 20.0),
+def _base_walls(has_ball: bool) -> list[Part]:
+    """Return the straight walls around the base, the screw feet, and the adapter tabs."""
+    from build123d import Face, Pos, Wire, extrude
+
+    outer = outline.RIGHT_OUTLINE if has_ball else outline.LEFT_OUTLINE
+    inner = outline.RIGHT_INNER_OUTLINE if has_ball else outline.LEFT_INNER_OUTLINE
+
+    def prism(points: Sequence[Point], z_min: float, z_max: float) -> Part:
+        face = Face(Wire.make_polygon([(x, y, 0.0) for x, y in points], close=True))
+        return Pos(0.0, 0.0, z_min) * extrude(face, amount=z_max - z_min, dir=(0, 0, 1))
+
+    foot = prism(outer, BASE_Z_MM, FOOT_TOP_Z_MM) - prism(inner, BASE_Z_MM, FOOT_TOP_Z_MM)
+    screws = RIGHT_SCREWS if has_ball else LEFT_SCREWS
+    foot &= cylinders_at(screws, FOOT_REACH_MM, BASE_Z_MM, FOOT_TOP_Z_MM - BASE_Z_MM)
+    walls = [
+        foot,
+        prism(outline.LEFT_EDGE, BASE_Z_MM, LEFT_EDGE_TOP_Z_MM),
+        prism(PORT_JAMB, *PORT_JAMB_Z_MM),
+        prism(outline.PINKY_EDGE, BASE_Z_MM, PINKY_EDGE_TOP_Z_MM),
     ]
-
-
-def _build_holder(floor_z_mm: float, wall_mm: float, clearance_mm: float, shift_mm: float) -> Part:
-    """Build the rear port plate with a tray for the controller, TRRS jack, and reset button."""
-    from build123d import Axis, Pos
-
-    lip_mm = 1.5
-    half_width_mm = PORT_WIDTH_MM / 2.0 - clearance_mm
-    height_mm = PORT_HEIGHT_MM - clearance_mm
-    board_width_mm, board_length_mm = 18.3, 33.8
-    jack_width_mm, jack_length_mm = 6.4, 12.4
-    board_x_mm = -half_width_mm + 1.6 + board_width_mm / 2.0
-    jack_x_mm = half_width_mm - 2.0 - jack_width_mm / 2.0
-    ledge_mm = 3.0
-    usb_z_mm = ledge_mm + 1.2 + 1.6
-    jack_z_mm = 1.2 + 2.5
-
-    # Local frame: Y=0 is the inside of the wall, +Y points out of the case.
-    inside = -clearance_mm
-    outside = wall_mm + clearance_mm
-    body = _box(-half_width_mm, half_width_mm, inside - 0.1, outside + 0.1, 0, height_mm)
-    inner_lip = _box(
-        -half_width_mm - lip_mm, half_width_mm + lip_mm, inside - lip_mm, inside, 0, height_mm
-    )
-    outer_lip = _box(
-        -half_width_mm - lip_mm, half_width_mm + lip_mm, outside, outside + 1.2, 0, height_mm
-    )
-    front = inside - lip_mm
-    tray = _box(-half_width_mm, half_width_mm, front - board_length_mm - 1.6, front, 0, 1.2)
-    back_stop = _box(
-        board_x_mm - board_width_mm / 2.0 - 1.6,
-        board_x_mm + board_width_mm / 2.0 + 1.6,
-        front - board_length_mm - 1.6,
-        front - board_length_mm,
-        0,
-        ledge_mm + 1.6,
-    )
-    parts = [inner_lip, outer_lip, tray, back_stop]
-    for side in (-1, 1):
-        edge = board_x_mm + side * board_width_mm / 2.0
-        parts.append(
-            _box(*sorted((edge, edge + side * 1.6)), front - board_length_mm, front, 0, 4.6)
-        )
-        # The board sits on narrow ledges so the soldered pins hang free.
-        for y_mm in (front - board_length_mm, front - 2.0):
-            parts.append(_box(*sorted((edge, edge - side * 1.0)), y_mm, y_mm + 2.0, 0, ledge_mm))
-        jack_edge = jack_x_mm + side * jack_width_mm / 2.0
-        parts.append(
-            _box(
-                *sorted((jack_edge, jack_edge + side * 1.2)), front - jack_length_mm, front, 0, 4.6
+    fronts = outline.RIGHT_FRONT_WALLS if has_ball else outline.LEFT_FRONT_WALLS
+    walls += [prism(points, BASE_Z_MM, FRONT_WALL_TOP_Z_MM) for points in fronts]
+    for center, wall_points in ADAPTER_TABS:
+        boss = [
+            (
+                center[0] + TAB_RADIUS_MM * math.cos(math.radians(angle)),
+                center[1] + TAB_RADIUS_MM * math.sin(math.radians(angle)),
             )
-        )
-    parts.append(
-        _box(
-            jack_x_mm - jack_width_mm / 2.0 - 1.2,
-            jack_x_mm + jack_width_mm / 2.0 + 1.2,
-            front - jack_length_mm - 1.6,
-            front - jack_length_mm,
-            0,
-            3.0,
-        )
+            for angle in range(0, 360, 10)
+        ]
+        walls.append(_hull([(x, y, z) for x, y in [*boss, *wall_points] for z in TAB_Z_MM]))
+    return walls
+
+
+def _curved_wall(
+    stations: Iterable[Station | FreeStation], keys: dict[KeyName, Key]
+) -> list[Solid]:
+    """Sweep a wall that rises from the base and curves into the edges of the key plates."""
+    profiles = [_wall_profile(station, keys) for station in stations]
+    # One solid per step keeps the union reliable where the wall folds tightly around a corner.
+    return [_strip(pair) for pair in pairwise(profiles)]
+
+
+def _wall_profile(
+    station: Station | FreeStation, keys: dict[KeyName, Key]
+) -> tuple[list[Vector], list[Vector]]:
+    """Return the outer and inner curve of one wall profile, from the base upward."""
+    azimuth = math.radians(station.azimuth_degrees)
+    away = (math.cos(azimuth), math.sin(azimuth), 0.0)
+    if isinstance(station, FreeStation):
+        top = station.top
+        slope = math.radians(station.slope_degrees)
+        tangent = _combine((0.0, 0.0, 0.0), (math.cos(slope), away), (-math.sin(slope), (0, 0, 1)))
+        inner_top = _combine(top, (-station.wall, away))
+    else:
+        if station.key == "ring":
+            top, normal = _ring_point(station.x, station.y), BALL_AXIS
+            thickness_mm = BALL_LIP_TOP_MM - BALL_SEAT_BOTTOM_MM
+        else:
+            key = keys[station.key]
+            top, normal = key.point(station.x, station.y, 0.0), key.normal
+            thickness_mm = PLATE_MM
+        # The wall leaves the plate in the plate's own plane.
+        tangent = _unit(_cross(normal, _cross(away, (0.0, 0.0, 1.0))))
+        if _dot(tangent, away) < 0:
+            tangent = _combine((0.0, 0.0, 0.0), (-1.0, tangent))
+        inner_top = _combine(top, (-thickness_mm, normal))
+
+    base_z = station.straight_top_z
+    base = _combine((top[0], top[1], base_z), (station.reach, away))
+    inner_base = _combine(base, (-station.wall, away))
+    inner_base = (inner_base[0], inner_base[1], min(base_z, inner_top[2] - 0.3))
+    curves = []
+    for start, end, rise, run in (
+        (base, top, station.rise, station.run),
+        (inner_base, inner_top, station.inner_rise, station.inner_run),
+    ):
+        above = _combine(start, (rise, (0.0, 0.0, 1.0)))
+        before = _combine(end, (run, tangent))
+        curve = [
+            _bezier((start, above, before, end), step / CURVE_STEPS)
+            for step in range(CURVE_STEPS + 1)
+        ]
+        curves.append([(start[0], start[1], BASE_Z_MM), *curve])
+    return curves[0], curves[1]
+
+
+def _rear_corner(keys: dict[KeyName, Key]) -> Solid:
+    """Join the back wall to the low wall beside the index column."""
+    outer, inner = _wall_profile(outline.REAR_WALL[0], keys)
+    high = [point for point in (*outer, *inner) if 2.0 < point[2] < 16.0]
+    low = [(x, y, z) for x, y in ((-95.0, 62.2), (-95.0, 65.9)) for z in (2.0, 5.5)]
+    return _hull([*high, *low])
+
+
+def _ball_supports(keys: dict[KeyName, Key]) -> list[Part | Solid]:
+    """Return the ball ring and the two legs that carry it from the front of the key plates."""
+    from build123d import Axis, Face, Plane, Wire, revolve
+
+    profile = (
+        (BALL_LIP_RADIUS_MM - 1.0, BALL_SEAT_BOTTOM_MM),
+        (BALL_RING_RADIUS_MM, BALL_SEAT_BOTTOM_MM),
+        (BALL_RING_RADIUS_MM, -0.8),
+        (25.7, 0.1),
+        (25.2, 0.6),
+        (24.4, BALL_LIP_TOP_MM),
+        (BALL_LIP_RADIUS_MM - 1.0, BALL_LIP_TOP_MM),
     )
-    holder = body + parts
+    face = Face(Wire.make_polygon([(r, 0.0, z) for r, z in profile], close=True))
+    ring = Plane(origin=BALL_CENTER, z_dir=BALL_AXIS) * revolve(face, Axis.Z)
 
-    face = outside + 1.2
-    skin = front + 1.4
-    button_z_mm = height_mm - 2.9
-    usb = _box(board_x_mm - 4.8, board_x_mm + 4.8, front - 1, face + 1, usb_z_mm - 1.9, 3.8)
-    usb_recess = _box(board_x_mm - 6.6, board_x_mm + 6.6, skin, face + 1, usb_z_mm - 3.7, 7.4)
-
-    def bore(x_mm: float, z_mm: float, radius_mm: float, start: float, end: float) -> Part:
-        upright = cylinders_at([(0.0, 0.0)], radius_mm, start, end - start)
-        return Pos(x_mm, 0.0, z_mm) * upright.rotate(Axis.X, -90.0)
-
-    cuts = [
-        usb,
-        usb_recess,
-        bore(jack_x_mm, jack_z_mm, 2.7, front - 1, face + 1),
-        bore(jack_x_mm, button_z_mm, 1.2, front - 1, face + 1),
-        _box(jack_x_mm - 2.2, jack_x_mm + 2.2, front - 1, skin, button_z_mm - 2.2, 4.4),
+    legs: list[Part | Solid] = [ring]
+    for profiles in (*outline.BALL_LEGS, outline.RING_WEB):
+        legs += [_strip(pair) for pair in pairwise(profiles)]
+    legs += [
+        _hull([_ball_point(x, y, axial) for axial, points in pad for x, y in points])
+        for pad in RING_PADS
     ]
-    # Leave the plug room below the reset button so its actuator stays supported.
-    cuts.append(_box(jack_x_mm - 4.4, jack_x_mm + 4.4, skin, face + 1, 0.0, jack_z_mm + 2.9))
-    position = Pos(PORT_CENTER_X_MM + shift_mm, BAY_BACK_Y_MM - wall_mm, floor_z_mm)
-    return position * (holder - cuts)
+    # The front wall rises to the bottom edge of the middle and ring finger plates.
+    for column, front_mm, wall in ((2, 11.6, (-6.3, -3.3)), (3, 11.5, (-9.9, -6.9))):
+        key = keys[column, -1]
+        plate = [
+            key.point(x, y, z)
+            for x in (-KEY_HALF_MM, KEY_HALF_MM)
+            for y in (-front_mm, 1.0 - front_mm)
+            for z in (0.0, -PLATE_MM)
+        ]
+        xs = (min(p[0] for p in plate), max(p[0] for p in plate))
+        legs.append(_hull([*plate, *((x, y, -2.0) for x in xs for y in wall)]))
+    return legs
 
 
-def _box(
-    x_min: float, x_max: float, y_min: float, y_max: float, z_min: float, height: float
-) -> Part:
-    from print_models.gridfinity import box_between
-
-    return box_between((x_min, x_max), (y_min, y_max), (z_min, z_min + height))
-
-
-def _key_box(key: Key, x_mm: float, y_mm: float, z_min: float, z_max: float) -> Part:
-    from build123d import Plane
-
-    from print_models.gridfinity import block
-
-    plane = Plane(origin=key.center, x_dir=key.x_axis, z_dir=key.normal)
-    return plane * block((x_mm, y_mm), z_min, z_max - z_min)
-
-
-def _ball_cylinder(radius_mm: float, start_mm: float, end_mm: float) -> Part:
+def _ball_cuts() -> list[Part]:
     from build123d import Plane
 
     plane = Plane(origin=BALL_CENTER, z_dir=BALL_AXIS)
-    return plane * cylinders_at([(0.0, 0.0)], radius_mm, start_mm, end_mm - start_mm)
+    center = ((0.0, 0.0),)
+    seat_mm = BALL_FLANGE_STOP_MM - BALL_SEAT_BOTTOM_MM
+    return [
+        plane * cylinders_at(center, BALL_SEAT_RADIUS_MM, BALL_SEAT_BOTTOM_MM - 0.5, seat_mm + 0.5),
+        plane * cylinders_at(center, BALL_LIP_RADIUS_MM, BALL_FLANGE_STOP_MM - 0.5, 2.0),
+        plane
+        * cone_between(
+            (0.0, BALL_LIP_RADIUS_MM), (BALL_LIP_TOP_MM + 0.5, BALL_LIP_RADIUS_MM + 3.0)
+        ),
+    ]
 
 
-def _ball_ring(radius_mm: float, along_mm: float, segments: int = 48) -> list[Vector]:
-    side = (BALL_AXIS[2], 0.0, -BALL_AXIS[0])
-    center = _combine(BALL_CENTER, (along_mm, BALL_AXIS))
-    # Circumscribe the circle so the flat segments never cut into its radius.
-    radius_mm /= math.cos(math.pi / segments)
-    points = []
-    for step in range(segments):
-        angle = 2.0 * math.pi * step / segments
-        points.append(
-            _combine(
-                center,
-                (radius_mm * math.cos(angle), side),
-                (radius_mm * math.sin(angle), (0.0, 1.0, 0.0)),
-            )
-        )
-    return points
+def _switch_cut(key: Key, opening_mm: float, front_notch: bool) -> Part:
+    from build123d import Plane, Pos
+
+    from print_models.gridfinity import block
+
+    notch_width_mm, notch_depth_mm = CLIP_NOTCH_MM
+    below_mm = PLATE_MM + 1.0
+    plane = Plane(origin=key.center, x_dir=key.x_axis, z_dir=key.normal)
+    opening = block((opening_mm, opening_mm), -below_mm, below_mm + KEYCAP_BOTTOM_MM)
+    notch_sides = 2 if front_notch else 1
+    notch = Pos(0.0, (2 - notch_sides) * notch_depth_mm / 2.0, 0.0) * block(
+        (notch_width_mm, opening_mm + notch_sides * notch_depth_mm),
+        -below_mm,
+        below_mm - CLIP_PLATE_MM,
+    )
+    return plane * (opening + notch)
 
 
-def _column(points: Sequence[Vector], floor_z_mm: float) -> Solid:
-    """Return the convex hull of the points and their projection onto the floor."""
-    from build123d import Face, Shell, Solid, Wire
+def _rear_cut(profile: Sequence[Point], y_min: float, y_max: float) -> Part:
+    from build123d import Face, Wire, extrude
+
+    face = Face(Wire.make_polygon([(x, y_min, z) for x, z in profile], close=True))
+    return extrude(face, amount=y_max - y_min, dir=(0, 1, 0))
+
+
+def _side_cut(has_ball: bool) -> Part:
+    from build123d import Face, Wire, extrude
+
+    opening = RIGHT_SIDE_OPENING if has_ball else LEFT_SIDE_OPENING
+    points = [(-106.0, y, z) for y, z in opening]
+    return extrude(Face(Wire.make_polygon(points, close=True)), amount=30.0, dir=(1, 0, 0))
+
+
+def _build_bottom_plate(has_ball: bool, thickness_mm: float) -> Part:
+    """Build an openwork plate with countersunk screws and recesses for round rubber feet."""
+    from build123d import Face, Pos, Wire, extrude
+
+    screws = RIGHT_SCREWS if has_ball else LEFT_SCREWS
+    feet = RIGHT_FEET if has_ball else LEFT_FEET
+    openings = outline.RIGHT_PLATE_OPENINGS if has_ball else outline.LEFT_PLATE_OPENINGS
+    edge = outline.RIGHT_PLATE_EDGE if has_ball else outline.LEFT_PLATE_EDGE
+    bottom_z = BASE_Z_MM - thickness_mm
+
+    def wire(points: Sequence[Point]) -> Wire:
+        return Wire.make_polygon([(x, y, bottom_z) for x, y in points], close=True)
+
+    face = Face(wire(edge), [wire(points) for points in openings])
+    plate = extrude(face, amount=thickness_mm, dir=(0, 0, 1))
+    plate -= cylinders_at(feet, FOOT_RADIUS_MM, bottom_z, FOOT_DEPTH_MM)
+    plate -= cylinders_at(screws, SCREW_RADIUS_MM, bottom_z, thickness_mm)
+    head_depth_mm = SCREW_HEAD_RADIUS_MM - SCREW_RADIUS_MM
+    head = cone_between(
+        (bottom_z, SCREW_HEAD_RADIUS_MM), (bottom_z + head_depth_mm, SCREW_RADIUS_MM)
+    )
+    return plate - [Pos(x, y, 0.0) * head for x, y in screws]
+
+
+def _ring_point(angle_degrees: float, radius_mm: float) -> Vector:
+    """Return a point on the top of the ball ring; zero degrees is its highest side."""
+    angle = math.radians(angle_degrees)
+    return _ball_point(radius_mm * math.cos(angle), radius_mm * math.sin(angle), BALL_LIP_TOP_MM)
+
+
+def _ball_point(x: float, y: float, axial: float) -> Vector:
+    """Convert a point measured from the ball center and along its seat axis."""
+    return _combine(
+        BALL_CENTER,
+        (axial, BALL_AXIS),
+        (x, (BALL_AXIS[2], 0.0, -BALL_AXIS[0])),
+        (y, (0.0, 1.0, 0.0)),
+    )
+
+
+def _strip(profiles: Sequence[tuple[Sequence[Vector], Sequence[Vector]]]) -> Solid:
+    """Join matching outer and inner curves into one closed solid of triangles."""
+    sections = [[*outer, *reversed(inner)] for outer, inner in profiles]
+    count = len(sections[0])
+    triangles: list[tuple[Vector, Vector, Vector]] = []
+    for first, second in pairwise(sections):
+        for index in range(count):
+            after = (index + 1) % count
+            triangles.append((first[index], first[after], second[after]))
+            triangles.append((first[index], second[after], second[index]))
+    for section in (sections[0], sections[-1]):
+        for index in range(count // 2 - 1):
+            other = count - 1 - index
+            triangles.append((section[index], section[index + 1], section[other - 1]))
+            triangles.append((section[index], section[other - 1], section[other]))
+    return _solid(triangles)
+
+
+def _hull(points: Sequence[Vector]) -> Solid:
+    """Return the convex hull of the points."""
     from scipy.spatial import ConvexHull
 
-    points = [*points, *((x, y, floor_z_mm) for x, y, _ in points)]
     hull = ConvexHull(points)
+    # Merge coplanar triangles so the boolean operations see one face per side.
     facets: dict[tuple[float, ...], set[int]] = {}
     for equation, simplex in zip(hull.equations, hull.simplices, strict=True):
         key = next(
@@ -551,7 +631,7 @@ def _column(points: Sequence[Vector], floor_z_mm: float) -> Solid:
             tuple(equation),
         )
         facets.setdefault(key, set()).update(int(index) for index in simplex)
-    faces = []
+    polygons = []
     for (nx, ny, nz, _), indices in facets.items():
         normal = (nx, ny, nz)
         vertices = [points[index] for index in indices]
@@ -563,28 +643,28 @@ def _column(points: Sequence[Vector], floor_z_mm: float) -> Solid:
                 _dot(_combine(p, (-1.0, m)), y), _dot(_combine(p, (-1.0, m)), x)
             )
         )
-        faces.append(Face(Wire.make_polygon(vertices, close=True)))
-    return Solid(Shell(faces))
+        polygons.append(vertices)
+    return _solid(polygons)
 
 
-def _simplify(outline: Wire) -> Wire:
-    """Drop tiny and nearly straight segments, which make the CAD kernel's offset fail."""
-    from build123d import Wire
+def _solid(polygons: Iterable[Sequence[Vector]]) -> Solid:
+    """Return a solid bounded by flat polygons, skipping any without area."""
+    from build123d import Face, Shell, Solid, Wire
 
-    points = [tuple(edge @ 0) for edge in outline.order_edges()]
-    changed = True
-    while changed:
-        changed = False
-        for index, point in enumerate(points):
-            before, after = points[index - 1], points[(index + 1) % len(points)]
-            span = max(math.dist(before, after), 1e-9)
-            (ax, ay, _), (bx, by, _), (px, py, _) = before, after, point
-            offset = abs((bx - ax) * (py - ay) - (by - ay) * (px - ax)) / span
-            if math.dist(before, point) < 0.2 or offset < 0.02:
-                del points[index]
-                changed = True
-                break
-    return Wire.make_polygon(points, close=True)
+    faces = []
+    for polygon in polygons:
+        first, second, third = polygon[:3]
+        area = _cross(_combine(second, (-1.0, first)), _combine(third, (-1.0, first)))
+        if len(polygon) > 3 or math.sqrt(_dot(area, area)) > 1e-6:
+            faces.append(Face(Wire.make_polygon(polygon, close=True)))
+    solid = Solid(Shell(faces))
+    return solid if solid.volume > 0 else Solid(solid.wrapped.Reversed())
+
+
+def _bezier(points: Sequence[Vector], step: float) -> Vector:
+    rest = 1.0 - step
+    weights = (rest**3, 3.0 * step * rest**2, 3.0 * step**2 * rest, step**3)
+    return _combine((0.0, 0.0, 0.0), *zip(weights, points, strict=True))
 
 
 def _combine(origin: Sequence[float], *terms: tuple[float, Sequence[float]]) -> Vector:
@@ -614,31 +694,11 @@ def _unit(a: Sequence[float]) -> Vector:
 
 
 def _validate(
-    *,
-    keys: Sequence[Key],
-    switch_opening_mm: float,
-    wall_thickness_mm: float,
-    floor_z_mm: float,
-    bottom_plate_thickness_mm: float,
-    fit_clearance_mm: float,
+    switch_opening_mm: float, insert_hole_diameter_mm: float, bottom_plate_thickness_mm: float
 ) -> None:
     if not 13.5 <= switch_opening_mm <= 14.5:
         raise ValueError("switch_opening_mm must be between 13.5 and 14.5 for MX switches")
-    if not 2.0 <= wall_thickness_mm <= 5.0:
-        raise ValueError("wall_thickness_mm must be between 2 and 5")
-    if bottom_plate_thickness_mm < SCREW_HEAD_RADIUS_MM - SCREW_RADIUS_MM + 0.2:
+    if not 4.0 <= insert_hole_diameter_mm <= 6.5:
+        raise ValueError("insert_hole_diameter_mm must be between 4 and 6.5 for M4 inserts")
+    if bottom_plate_thickness_mm < SCREW_HEAD_RADIUS_MM - SCREW_RADIUS_MM + 0.1:
         raise ValueError("bottom_plate_thickness_mm is too thin for the countersunk screws")
-    if not 0.0 <= fit_clearance_mm <= 0.6:
-        raise ValueError("fit_clearance_mm must be between 0 and 0.6")
-    for first, key in enumerate(keys):
-        for other in keys[first + 1 :]:
-            if math.dist(key.center, other.center) < 18.5:
-                raise ValueError("key spacing leaves neighboring keycaps overlapping")
-    lowest_mm = min(
-        key.point(x, y, PLATE_TOP_MM - SWITCH_DEPTH_MM)[2]
-        for key in keys
-        for x in (-7.0, 7.0)
-        for y in (-7.0, 7.0)
-    )
-    if floor_z_mm > lowest_mm - 1.0:
-        raise ValueError(f"floor_z_mm must be at most {lowest_mm - 1.0:.1f} to clear the switches")

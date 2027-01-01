@@ -62,6 +62,18 @@ class CharybdisTrackballMountTests(unittest.TestCase):
                 center = Vector(*direction) * (BALL_RADIUS_MM + 1.25)
                 self.assertFalse(ring.is_inside(center, 1e-6))
 
+    def test_lens_window_position_matches_upstream(self) -> None:
+        # Window corners measured from upstream's adapter, relative to its screw cutouts.
+        corners = ((-3.18, -8.88), (-10.39, 7.79), (1.17, 12.79), (8.38, -3.87))
+        center = Vector(-1.0, 1.96, 1.0)
+        for first, second in zip(corners, corners[1:] + corners[:1], strict=True):
+            middle = (Vector(*first, 1.0) + Vector(*second, 1.0)) * 0.5
+            outward = (middle - center).normalized() * 0.1
+            with self.subTest(edge=(first, second)):
+                adapter = self.parts["lens_adapter"]
+                self.assertFalse(adapter.is_inside(middle - outward, 1e-6))
+                self.assertTrue(adapter.is_inside(middle + outward, 1e-6))
+
     def test_lens_adapter_fits_inside_the_ring(self) -> None:
         ring = self.parts["bearing_ring"]
         adapter = Pos(0, 0, ring.bounding_box().min.Z) * self.parts["lens_adapter"]
@@ -83,6 +95,20 @@ class CharybdisTrackballMountTests(unittest.TestCase):
             wall = Vector(x_mm * scale, y_mm * scale, top_of_insert_z)
             self.assertTrue(ring.is_inside(wall, 1e-6))
             self.assertFalse(ring.is_inside(Vector(wall.X, wall.Y, -18.9), 1e-6))
+
+    def test_housing_and_cover_match_the_upstream_size(self) -> None:
+        # Volumes measured from the upstream trackball_top and sensor_cover meshes.
+        for name, volume in (("top_housing", 3718.0), ("sensor_cover", 1853.0)):
+            with self.subTest(part=name):
+                self.assertAlmostEqual(self.parts[name].volume / volume, 1.0, delta=0.01)
+
+    def test_cover_screw_heads_sit_below_the_surface(self) -> None:
+        cover = self.parts["sensor_cover"]
+        bottom_z = cover.bounding_box().min.Z
+        for x_mm, y_mm in ((7.37, -16.97), (-7.37, 16.97)):
+            with self.subTest(screw=(x_mm, y_mm)):
+                self.assertFalse(cover.is_inside(Vector(x_mm + 2.8, y_mm, bottom_z + 0.9), 1e-6))
+                self.assertTrue(cover.is_inside(Vector(x_mm + 2.0, y_mm, bottom_z + 3.0), 1e-6))
 
     def test_rejects_unusable_dimensions(self) -> None:
         for bad in (
