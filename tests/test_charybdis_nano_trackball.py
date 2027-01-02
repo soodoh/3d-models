@@ -8,19 +8,15 @@ from itertools import combinations
 
 from build123d import Cylinder, Pos, Sphere, Vector
 
-from print_models.catalog import load_models
-from print_models.models.charybdis_trackball_mount import build, contact_directions
+from print_models.models._charybdis_nano_trackball import build, contact_directions
 
 BALL_RADIUS_MM = 17.0
 
 
-class CharybdisTrackballMountTests(unittest.TestCase):
+class CharybdisNanoTrackballTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.parts = build()
-
-    def test_catalog_exposes_model(self) -> None:
-        self.assertIn("charybdis_trackball_mount", load_models())
 
     def test_each_part_is_one_valid_solid(self) -> None:
         for name, part in self.parts.items():

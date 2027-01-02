@@ -10,30 +10,6 @@ from print_models.solids import cone_between, cylinders_at
 if TYPE_CHECKING:
     from build123d import Part
 
-NAME = "charybdis_trackball_mount"
-DESCRIPTION = "Charybdis Nano ball housing and PMW3610 mount with a direct lens-gap setting."
-PARAMETERS = {
-    "ball_diameter_mm": 34.0,
-    "bearing_diameter_mm": 2.5,
-    "bearing_fit_clearance_mm": 0.1,
-    "board_to_ball_gap_mm": 5.8,
-    "ring_outer_diameter_mm": 44.66,
-    "lens_adapter_thickness_mm": 4.1,
-    "lens_adapter_clearance_mm": 0.33,
-    "board_thickness_mm": 1.6,
-}
-PRINT_NOTES = (
-    "Print the ring with its flat board face on the bed at 0.12-0.16 mm layers. The ball rests on "
-    "three static ceramic bearings pressed into the pads. board_to_ball_gap_mm is the distance "
-    "from the sensor board's ball-facing side to the ball: the PMW3610 datasheet gives 5.8 mm "
-    "for a 1.6 mm board. Tune it in 0.1 mm steps if tracking is unreliable. Use M3 heat-set "
-    "inserts no longer than 3 mm for the two board screws, and 5 mm inserts in the top housing. "
-    "Print the top housing with its flange on the bed. All five screws are M3x8; the board screws "
-    "pass through the sensor cover. Dimensions are derived from the "
-    "Bastard Keyboards Charybdis by Quentin Lebastard, CC BY-NC-SA 4.0; keep that attribution "
-    "and license for redistributed derivatives."
-)
-
 # Hole positions measured from the upstream parts, with +Z pointing at the ball.
 BOARD_SCREWS = ((7.37, -16.97), (-7.37, 16.97))
 HOUSING_SCREWS = ((-16.68, -1.51), (16.49, -2.37), (-0.27, 16.68), (-10.35, -13.16))

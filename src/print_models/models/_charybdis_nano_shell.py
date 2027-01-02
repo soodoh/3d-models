@@ -1,4 +1,4 @@
-"""Charybdis Nano split keyboard case that matches the Bastard Keyboards v3 parts."""
+"""Upstream-shaped keys, walls, and ball ring shared by both Charybdis Nano variants."""
 
 from __future__ import annotations
 
@@ -14,23 +14,6 @@ from print_models.solids import cone_between, cylinders_at
 
 if TYPE_CHECKING:
     from build123d import Part, Solid
-
-NAME = "charybdis_nano_case"
-DESCRIPTION = "Charybdis Nano halves and bottom plates that match the upstream v3 and V4 parts."
-PARAMETERS = {
-    "switch_opening_mm": 13.9,
-    "insert_hole_diameter_mm": 5.5,
-    "bottom_plate_thickness_mm": 2.0,
-}
-PRINT_NOTES = (
-    "Print the cases upright with supports under the key wells and ball seat, and the bottom "
-    "plates flat with the countersinks on the bed. Glue the trackball top housing into its seat. "
-    "The rear opening and its two inner tabs take the upstream Splinktegrated USB-C and audio jack "
-    "adapters, or the charybdis_nano_controller_holder parts for a handwired nice!nano. Use M4 "
-    "heat-set inserts (6 mm wide, 4-5 mm long) and M4x8 countersunk screws. The dimensions are "
-    "derived from the Bastard Keyboards Charybdis Nano and Skeletyl by Quentin Lebastard, "
-    "CC BY-NC-SA 4.0; keep that attribution and license for redistributed derivatives."
-)
 
 Vector = tuple[float, float, float]
 
@@ -174,52 +157,6 @@ PORT_CUTS = (
 )
 # First and last y of a holder's plate in the rear opening.
 REAR_PLUG_Y_MM = (61.2, 66.5)
-# Arched openings between the index column and the thumb, seen from the side as (y, z).
-RIGHT_SIDE_OPENING = (
-    (-3.7, 10.3),
-    (-2.8, 12.2),
-    (-2.6, 14.0),
-    (-2.9, 16.0),
-    (-3.5, 18.0),
-    (-4.3, 20.0),
-    (-5.2, 22.0),
-    (-7.2, 24.5),
-    (-17.8, 24.5),
-    (-17.8, 20.0),
-    (-16.8, 17.8),
-    (-16.0, 15.3),
-    (-15.0, 14.1),
-    (-13.0, 12.2),
-    (-11.0, 10.8),
-    (-9.0, 9.6),
-    (-7.0, 8.9),
-    (-5.8, 9.0),
-)
-LEFT_SIDE_OPENING = (
-    (1.3, 9.0),
-    (1.5, 10.0),
-    (1.2, 12.0),
-    (0.4, 14.0),
-    (-0.5, 16.0),
-    (-1.7, 18.0),
-    (-3.0, 20.0),
-    (-4.3, 22.0),
-    (-6.6, 24.5),
-    (-17.8, 24.5),
-    (-17.8, 20.0),
-    (-16.8, 17.5),
-    (-16.0, 14.6),
-    (-15.0, 13.4),
-    (-13.0, 11.5),
-    (-11.0, 10.0),
-    (-9.0, 8.6),
-    (-7.0, 7.3),
-    (-5.0, 5.9),
-    (-3.0, 5.5),
-    (-1.0, 6.2),
-    (0.8, 8.0),
-)
-
 CURVE_STEPS = 8
 
 
@@ -237,26 +174,6 @@ class Key:
 
     def point(self, x: float, y: float, z: float) -> Vector:
         return _combine(self.center, (x, self.x_axis), (y, self.y_axis), (z, self.normal))
-
-
-def build(
-    switch_opening_mm: float = 13.9,
-    insert_hole_diameter_mm: float = 5.5,
-    bottom_plate_thickness_mm: float = 2.0,
-) -> dict[str, Part]:
-    """Build both halves with their bottom plates."""
-    from build123d import Plane
-
-    validate(switch_opening_mm, insert_hole_diameter_mm, bottom_plate_thickness_mm)
-    insert_radius_mm = insert_hole_diameter_mm / 2.0
-    right = build_half(True, switch_opening_mm, insert_radius_mm)
-    left = build_half(False, switch_opening_mm, insert_radius_mm)
-    return {
-        "right_case": right,
-        "left_case": left.mirror(Plane.YZ),
-        "right_bottom_plate": _build_bottom_plate(True, bottom_plate_thickness_mm),
-        "left_bottom_plate": _build_bottom_plate(False, bottom_plate_thickness_mm).mirror(Plane.YZ),
-    }
 
 
 def key_layout(has_ball: bool) -> dict[KeyName, Key]:
@@ -289,9 +206,8 @@ def build_half(
     *,
     extra_bodies: Sequence[Part | Solid] = (),
     extra_cuts: Sequence[Part] = (),
-    open_side: bool = True,
 ) -> Part:
-    """Build one half in right-half coordinates, with optional additions for other cases."""
+    """Build one half in right-half coordinates, with the parts that enclose it."""
     from build123d import Part
 
     keys = key_layout(has_ball)
@@ -309,15 +225,9 @@ def build_half(
             outline.LEFT_RING_WALL,
         ]
     for wall in walls:
-        bodies += _curved_wall(wall, keys)
-    side = [
-        *_curved_wall(outline.INDEX_WALL, keys),
-        *_curved_wall((*outline.THUMB_BRIDGE, thumb_wall[0]), keys),
-    ]
-    if open_side:
-        bodies.append(Part() + side - _side_cut(has_ball))
-    else:
-        bodies += side
+        bodies += curved_wall(wall, keys)
+    bodies += curved_wall(outline.INDEX_WALL, keys)
+    bodies += curved_wall((*outline.THUMB_BRIDGE, thumb_wall[0]), keys)
     bodies.append(_rear_corner(keys))
     if has_ball:
         bodies += _ball_supports(keys)
@@ -428,9 +338,7 @@ def _base_walls(has_ball: bool) -> list[Part]:
     return walls
 
 
-def _curved_wall(
-    stations: Iterable[Station | FreeStation], keys: dict[KeyName, Key]
-) -> list[Solid]:
+def curved_wall(stations: Iterable[Station | FreeStation], keys: dict[KeyName, Key]) -> list[Solid]:
     """Sweep a wall that rises from the base and curves into the edges of the key plates."""
     profiles = [wall_profile(station, keys) for station in stations]
     # One solid per step keeps the union reliable where the wall folds tightly around a corner.
@@ -596,38 +504,6 @@ def rear_plug(bottom_mm: float, gap_mm: float) -> Part:
         y_min,
         63.67 - gap_mm,
     )
-
-
-def _side_cut(has_ball: bool) -> Part:
-    from build123d import Face, Wire, extrude
-
-    opening = RIGHT_SIDE_OPENING if has_ball else LEFT_SIDE_OPENING
-    points = [(-106.0, y, z) for y, z in opening]
-    return extrude(Face(Wire.make_polygon(points, close=True)), amount=30.0, dir=(1, 0, 0))
-
-
-def _build_bottom_plate(has_ball: bool, thickness_mm: float) -> Part:
-    """Build an openwork plate with countersunk screws and recesses for round rubber feet."""
-    from build123d import Face, Pos, Wire, extrude
-
-    screws = RIGHT_SCREWS if has_ball else LEFT_SCREWS
-    feet = RIGHT_FEET if has_ball else LEFT_FEET
-    openings = outline.RIGHT_PLATE_OPENINGS if has_ball else outline.LEFT_PLATE_OPENINGS
-    edge = outline.RIGHT_PLATE_EDGE if has_ball else outline.LEFT_PLATE_EDGE
-    bottom_z = BASE_Z_MM - thickness_mm
-
-    def wire(points: Sequence[Point]) -> Wire:
-        return Wire.make_polygon([(x, y, bottom_z) for x, y in points], close=True)
-
-    face = Face(wire(edge), [wire(points) for points in openings])
-    plate = extrude(face, amount=thickness_mm, dir=(0, 0, 1))
-    plate -= cylinders_at(feet, FOOT_RADIUS_MM, bottom_z, FOOT_DEPTH_MM)
-    plate -= cylinders_at(screws, SCREW_RADIUS_MM, bottom_z, thickness_mm)
-    head_depth_mm = SCREW_HEAD_RADIUS_MM - SCREW_RADIUS_MM
-    head = cone_between(
-        (bottom_z, SCREW_HEAD_RADIUS_MM), (bottom_z + head_depth_mm, SCREW_RADIUS_MM)
-    )
-    return plate - [Pos(x, y, 0.0) * head for x, y in screws]
 
 
 def _ring_point(angle_degrees: float, radius_mm: float) -> Vector:

@@ -1,4 +1,4 @@
-"""Enclosed Charybdis Nano case for nice!nano controllers, nice!view displays, and batteries."""
+"""Closed Charybdis Nano cases and bottom plates, and the display parts of the wireless variant."""
 
 from __future__ import annotations
 
@@ -8,36 +8,14 @@ from itertools import pairwise
 from typing import TYPE_CHECKING
 
 from print_models.models import _charybdis_nano_outline as outline
-from print_models.models import charybdis_nano_case as nano
+from print_models.models import _charybdis_nano_shell as nano
 from print_models.solids import cone_between, cylinders_at
 
 if TYPE_CHECKING:
     from build123d import Part, Plane, Solid
 
-NAME = "charybdis_nano_wireless_case"
-DESCRIPTION = "Enclosed wireless Charybdis Nano halves with nice!nano trays and nice!view windows."
-PARAMETERS = {
-    "switch_opening_mm": 13.9,
-    "insert_hole_diameter_mm": 5.5,
-    "bottom_plate_thickness_mm": 2.5,
-    "battery_length_mm": 32.0,
-    "battery_width_mm": 26.0,
-    "fit_clearance_mm": 0.25,
-}
-PRINT_NOTES = (
-    "Print the cases upright with supports, and the bottom plates, trays, and display retainers "
-    "flat. Print two retainers. Glue the trackball top housing into its seat. Each nice!view goes "
-    "behind its window with the pins toward the thumb, held by the retainer and two M2x4 "
-    "self-tapping screws. Each nice!nano plugs into two 12-pin low-profile sockets in the tray. "
-    "Two M4x8 screws hold the tray to the tabs inside the case. The tray has pockets for an "
-    "SS12D00 slide switch and a 3x6 mm push button. The pocket on the bottom plate takes a 502030 "
-    "or 502530 battery with a protection circuit. Use M4 heat-set inserts (6 mm wide, 4 mm long) "
-    "and M4x8 countersunk screws for the bottom plates. Dimensions are derived from the Bastard "
-    "Keyboards Charybdis Nano and Skeletyl by Quentin Lebastard, CC BY-NC-SA 4.0; keep that "
-    "attribution and license for redistributed derivatives."
-)
-
 Vector = tuple[float, float, float]
+Point = tuple[float, float]
 
 FLOOR_Z_MM = -14.0
 PLATE_MM = nano.PLATE_MM
@@ -102,56 +80,8 @@ RETAINER_SCREW_Y_MM = (18.3, 59.6)
 RETAINER_SCREW_RADIUS_MM = 0.85
 RETAINER_MM = 1.6
 
-# Controller tray, with the nice!nano's USB end against the rear plate.
-BOARD_CENTER_X_MM = -78.0
-BOARD_MM = (33.8, 18.5)
-BOARD_REAR_Y_MM = 62.3
-BOARD_BOTTOM_Z_MM = -5.9
-SOCKET_ROW_MM = 7.62
-SOCKET_WIDTH_MM = 2.7
-SOCKET_LENGTH_MM = 30.8
-SOCKET_HEIGHT_MM = 3.1
-TRAY_FLOOR_MM = 1.6
-TRAY_POST_RADIUS_MM = 4.5
-TRAY_SCREW_RADIUS_MM = 2.2
-CONTROL_Z_MM = 1.0
-POWER_SWITCH_X_MM = -82.5
-RESET_BUTTON_X_MM = -70.0
-
 BATTERY_CORNER = (-87.5, -7.0)
 BATTERY_RIB_MM = (1.4, 4.0)
-
-
-def build(
-    switch_opening_mm: float = 13.9,
-    insert_hole_diameter_mm: float = 5.5,
-    bottom_plate_thickness_mm: float = 2.5,
-    battery_length_mm: float = 32.0,
-    battery_width_mm: float = 26.0,
-    fit_clearance_mm: float = 0.25,
-) -> dict[str, Part]:
-    """Build both enclosed halves with their plates, controller trays, and display retainer."""
-    from build123d import Plane
-
-    nano.validate(switch_opening_mm, insert_hole_diameter_mm, bottom_plate_thickness_mm)
-    if not 20.0 <= battery_length_mm <= 32.0 or not 10.0 <= battery_width_mm <= 27.0:
-        raise ValueError("the battery pocket must be 20-32 mm long and 10-27 mm wide")
-    if not 0.0 <= fit_clearance_mm <= 0.5:
-        raise ValueError("fit_clearance_mm must be between 0 and 0.5")
-    parts: dict[str, Part] = {}
-    for has_ball in (True, False):
-        side = "right" if has_ball else "left"
-        half = {
-            "case": _build_case(has_ball, switch_opening_mm, insert_hole_diameter_mm / 2.0),
-            "bottom_plate": _build_plate(
-                has_ball, bottom_plate_thickness_mm, battery_length_mm, battery_width_mm
-            ),
-            "controller_tray": _build_tray(has_ball, fit_clearance_mm),
-        }
-        for name, part in half.items():
-            parts[f"{side}_{name}"] = part if has_ball else part.mirror(Plane.YZ)
-    parts["display_retainer"] = _build_retainer()
-    return parts
 
 
 def display_plane() -> Plane:
@@ -163,21 +93,25 @@ def display_plane() -> Plane:
     return Plane(origin=(x, middle_y, z), x_dir=(0, 1, 0), z_dir=(-1, 0, 1))
 
 
-def _build_case(has_ball: bool, switch_opening_mm: float, insert_radius_mm: float) -> Part:
+def build_case(
+    has_ball: bool, has_display: bool, switch_opening_mm: float, insert_radius_mm: float
+) -> Part:
+    """Build one closed half in right-half coordinates."""
     keys = nano.key_layout(has_ball)
     bodies: list[Part | Solid] = [
         *_base(has_ball),
         *_finger_webs(keys, has_ball),
         *_thumb_covers(keys, has_ball),
-        *_display_housing(keys),
+        *(_display_housing(keys) if has_display else _index_side(keys)),
         *_corner_fills(keys, has_ball),
     ]
     screws = nano.RIGHT_SCREWS if has_ball else nano.LEFT_SCREWS
     cuts = [
         cylinders_at(screws, insert_radius_mm, FLOOR_Z_MM - 1.0, 7.5),
         _box((-94.28, -63.58), (60.0, 72.0), (FLOOR_Z_MM - 1.0, nano.BASE_Z_MM + 0.1)),
-        *_display_cuts(),
     ]
+    if has_display:
+        cuts += _display_cuts()
     if has_ball:
         start, end = BALL_SHROUD_AXIAL_MM
         cuts += [
@@ -185,12 +119,7 @@ def _build_case(has_ball: bool, switch_opening_mm: float, insert_radius_mm: floa
             _box(*SENSOR_PASSAGE, (FLOOR_Z_MM - 1.0, nano.BASE_Z_MM)),
         ]
     return nano.build_half(
-        has_ball,
-        switch_opening_mm,
-        insert_radius_mm,
-        extra_bodies=bodies,
-        extra_cuts=cuts,
-        open_side=False,
+        has_ball, switch_opening_mm, insert_radius_mm, extra_bodies=bodies, extra_cuts=cuts
     )
 
 
@@ -392,15 +321,6 @@ def _corner_fills(keys: dict[nano.KeyName, nano.Key], has_ball: bool) -> list[So
 
     pinky_mm = nano.PINKY_EDGE_TOP_Z_MM
     fills = [
-        # Behind the display housing.
-        nano.hull(
-            [
-                *profile(outline.REAR_WALL[0], 6.0),
-                *((-94.5, 61.5, z) for z in (22.0, 8.0)),
-                *((-95.4, y, z) for y in (62.5, 65.3) for z in (5.4, 3.0)),
-                *_edge(keys[0, 1], -HALF_MM, 7.0),
-            ]
-        ),
         # Both ends of the strip beside the pinky column.
         nano.hull(
             [
@@ -487,7 +407,23 @@ def _display_housing(keys: dict[nano.KeyName, nano.Key]) -> list[Solid]:
     for first, second in pairwise(edges):
         ridge = [(-94.4, edge[0][1], z) for edge in (first, second) for z in (22.0, 18.5)]
         joints.append(nano.hull([*first, *second, *ridge]))
-    return [housing, *joints]
+    outer, inner = nano.wall_profile(outline.REAR_WALL[0], keys)
+    corner = nano.hull(
+        [
+            *(point for point in (*outer, *inner) if point[2] > 6.0),
+            *((-94.5, 61.5, z) for z in (22.0, 8.0)),
+            *((-95.4, y, z) for y in (62.5, 65.3) for z in (5.4, 3.0)),
+            *_edge(keys[0, 1], -HALF_MM, 7.0),
+        ]
+    )
+    return [housing, *joints, corner]
+
+
+def _index_side(keys: dict[nano.KeyName, nano.Key]) -> list[Solid]:
+    """Close the side beside the index column when there is no display housing."""
+    return nano.curved_wall(
+        (outline.REAR_WALL[0], *outline.INDEX_REAR_WALL, outline.INDEX_WALL[0]), keys
+    )
 
 
 def _display_cuts() -> list[Part]:
@@ -532,7 +468,7 @@ def _display_cuts() -> list[Part]:
     return [cavity, *holes, pocket, window]
 
 
-def _build_retainer() -> Part:
+def build_retainer() -> Part:
     """Build the frame that holds a display board, flat on the print bed."""
     from build123d import Box, Pos
 
@@ -547,10 +483,8 @@ def _build_retainer() -> Part:
     return frame - cylinders_at(((first, 0.0), (last, 0.0)), 1.1, 0.0, RETAINER_MM)
 
 
-def _build_plate(
-    has_ball: bool, thickness_mm: float, battery_length_mm: float, battery_width_mm: float
-) -> Part:
-    """Build the closed bottom plate with its battery pocket."""
+def build_plate(has_ball: bool, thickness_mm: float, battery_mm: Point | None = None) -> Part:
+    """Build the closed bottom plate, with a pocket for a battery of the given (length, width)."""
     from build123d import Pos
 
     bottom_mm = FLOOR_Z_MM - thickness_mm
@@ -562,6 +496,20 @@ def _build_plate(
         rim = [(v.X, v.Y) for v in shadow.vertices() if abs(v.Z - FLOOR_Z_MM) < 1e-6]
         plate += _prism(BALL_CORNER, bottom_mm, FLOOR_Z_MM)
         plate += nano.hull([(x, y, z) for x, y in rim for z in (bottom_mm, FLOOR_Z_MM)])
+    if battery_mm:
+        plate += _battery_ribs(*battery_mm)
+    screws = nano.RIGHT_SCREWS if has_ball else nano.LEFT_SCREWS
+    feet = nano.RIGHT_FEET if has_ball else nano.LEFT_FEET
+    plate -= cylinders_at(feet, nano.FOOT_RADIUS_MM, bottom_mm, nano.FOOT_DEPTH_MM)
+    plate -= cylinders_at(screws, nano.SCREW_RADIUS_MM, bottom_mm, thickness_mm)
+    depth_mm = nano.SCREW_HEAD_RADIUS_MM - nano.SCREW_RADIUS_MM
+    head = cone_between(
+        (bottom_mm, nano.SCREW_HEAD_RADIUS_MM), (bottom_mm + depth_mm, nano.SCREW_RADIUS_MM)
+    )
+    return plate - [Pos(sx, sy, 0.0) * head for sx, sy in screws]
+
+
+def _battery_ribs(battery_length_mm: float, battery_width_mm: float) -> Part:
     x, y = BATTERY_CORNER
     rib_mm, rib_height_mm = BATTERY_RIB_MM
     z_range = (FLOOR_Z_MM, FLOOR_Z_MM + rib_height_mm)
@@ -576,92 +524,7 @@ def _build_plate(
     ends = (x + 7.0, x + battery_width_mm - 7.0), (y - 5.0, y + battery_length_mm + 5.0)
     # The front wall passes close to one corner of the battery.
     corner = (x + battery_width_mm - 3.0, x + battery_width_mm + 5.0), (y - 5.0, y + 1.5)
-    ribs -= [_box(*area, z_range) for area in (sides, ends, corner)]
-    plate += ribs
-    screws = nano.RIGHT_SCREWS if has_ball else nano.LEFT_SCREWS
-    feet = nano.RIGHT_FEET if has_ball else nano.LEFT_FEET
-    plate -= cylinders_at(feet, nano.FOOT_RADIUS_MM, bottom_mm, nano.FOOT_DEPTH_MM)
-    plate -= cylinders_at(screws, nano.SCREW_RADIUS_MM, bottom_mm, thickness_mm)
-    depth_mm = nano.SCREW_HEAD_RADIUS_MM - nano.SCREW_RADIUS_MM
-    head = cone_between(
-        (bottom_mm, nano.SCREW_HEAD_RADIUS_MM), (bottom_mm + depth_mm, nano.SCREW_RADIUS_MM)
-    )
-    return plate - [Pos(sx, sy, 0.0) * head for sx, sy in screws]
-
-
-def _build_tray(has_ball: bool, clearance_mm: float) -> Part:
-    """Build the rear plate and tray for the controller, power switch, and reset button."""
-    bottom_mm = FLOOR_Z_MM + 0.1
-    floor_mm = bottom_mm + TRAY_FLOOR_MM
-    gap = clearance_mm
-    plug = nano.rear_plug(bottom_mm, gap)
-    length_mm, width_mm = BOARD_MM
-    center_x = BOARD_CENTER_X_MM
-    front_mm = BOARD_REAR_Y_MM - length_mm
-    x_range = (center_x - width_mm / 2.0 - 1.2, center_x + width_mm / 2.0 + 1.2)
-    tray = plug + _box(x_range, (front_mm - 1.2, 62.0), (bottom_mm, floor_mm))
-    tray += _box(x_range, (front_mm - 1.2, front_mm), (bottom_mm, BOARD_BOTTOM_Z_MM + 1.6))
-
-    socket_bottom = BOARD_BOTTOM_Z_MM - SOCKET_HEIGHT_MM
-    socket_y = (front_mm + 0.3, front_mm + 0.3 + SOCKET_LENGTH_MM)
-    for side in (-1, 1):
-        row = center_x + side * SOCKET_ROW_MM
-        half = SOCKET_WIDTH_MM / 2.0
-        rail = _box(
-            (row - half - 1.2, row + half + 1.2),
-            (front_mm, 62.0),
-            (floor_mm, BOARD_BOTTOM_Z_MM - 0.3),
-        )
-        rail -= _box((row - half, row + half), socket_y, (socket_bottom, 0.0))
-        # Under the sockets only the ends stay, so the soldered wires can leave on both sides.
-        rail -= _box(
-            (row - half, row + half), (socket_y[0] + 1.5, socket_y[1] - 1.5), (floor_mm, 0.0)
-        )
-        for index in range(3):
-            start = socket_y[0] + 2.0 + index * 9.6
-            rail -= _box((row - 5.0, row + 5.0), (start, start + 7.6), (floor_mm, socket_bottom))
-        tray += rail
-
-    holes = nano.RIGHT_TAB_HOLES if has_ball else nano.LEFT_TAB_HOLES
-    centers = [(x, y) for x, y, _ in holes]
-    top_mm = nano.TAB_Z_MM[0] - 0.1
-    for (x, y), anchor_x in zip(centers, x_range, strict=True):
-        inward = 2.0 if x < anchor_x else -2.0
-        rim = [
-            (
-                x + TRAY_POST_RADIUS_MM * math.cos(math.radians(angle)),
-                y + TRAY_POST_RADIUS_MM * math.sin(math.radians(angle)),
-            )
-            for angle in range(0, 360, 15)
-        ]
-        base = [(anchor_x + inward, y + offset) for offset in (-3.0, 3.0)]
-        tray += nano.hull([(px, py, z) for px, py in (*rim, *base) for z in (bottom_mm, floor_mm)])
-        tray += cylinders_at(((x, y),), TRAY_POST_RADIUS_MM, bottom_mm, top_mm - bottom_mm)
-    tray -= cylinders_at(centers, TRAY_SCREW_RADIUS_MM, bottom_mm, 12.0)
-    # The M4x8 heads sit deep enough to leave 4 mm of thread for the inserts.
-    tray -= cylinders_at(centers, 3.7, bottom_mm, top_mm - 4.0 - bottom_mm)
-
-    usb_z = BOARD_BOTTOM_Z_MM + 0.8
-    half_width = width_mm / 2.0 + 0.1
-    cuts = [
-        _box(
-            (center_x - half_width, center_x + half_width),
-            (61.0, BOARD_REAR_Y_MM),
-            (BOARD_BOTTOM_Z_MM - 0.3, BOARD_BOTTOM_Z_MM + 3.4),
-        ),
-        _box((center_x - 4.9, center_x + 4.9), (61.0, 67.0), (usb_z - 1.9, usb_z + 1.9)),
-        _box((center_x - 6.6, center_x + 6.6), (63.8, 67.0), (usb_z - 3.8, usb_z + 3.8)),
-    ]
-    for x, half_length, slot, slot_z in (
-        (POWER_SWITCH_X_MM, 4.4, 2.3, 0.95),
-        (RESET_BUTTON_X_MM, 3.15, 1.8, 1.8),
-    ):
-        z = CONTROL_Z_MM
-        cuts += [
-            _box((x - half_length, x + half_length), (61.0, 65.3), (z - 1.9, z + 1.9)),
-            _box((x - slot, x + slot), (65.0, 67.0), (z - slot_z, z + slot_z)),
-        ]
-    return tray - cuts
+    return ribs - [_box(*area, z_range) for area in (sides, ends, corner)]
 
 
 def _ball_plane() -> Plane:

@@ -139,12 +139,15 @@ Model conventions:
   footprint split for a Prusa CORE One+ safe print area.
 - `gridfinity_shims`: simple parametric shim pack for tightening Gridfinity baseplates or bins
   in drawers. Defaults to 84 mm long, 5 mm tall shims in 1, 1.5, and 2 mm widths.
+- `charybdis_nano`: handwired split keyboard with a trackball, for nice!nano controllers. Use
+  `variant=wired` (default) for USB-C with a TRRS cable between the halves, or `variant=wireless` for
+  batteries and nice!view displays. Use `part=case`, `bottom_plate`, `controller`, `display`, or
+  `trackball` to export one group.
 
 ## Attribution
 
-`charybdis_nano_case`, `charybdis_nano_controller_holder`, `charybdis_nano_wireless_case`, and
-`charybdis_trackball_mount` are derived from the [Charybdis](https://github.com/Bastardkb/Charybdis) and
+`charybdis_nano` is derived from the [Charybdis](https://github.com/Bastardkb/Charybdis) and
 [Skeletyl](https://github.com/Bastardkb/Skeletyl) keyboards by Quentin Lebastard (Bastard
 Keyboards), licensed under
-[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). These models and anything
-exported from them are shared under the same license.
+[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). This model and anything
+exported from it are shared under the same license.
