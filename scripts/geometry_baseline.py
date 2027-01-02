@@ -115,10 +115,16 @@ VARIANTS: dict[str, dict[str, dict[str, Any]]] = {
     "ratchet_toothpaste_tube_squeezer": {"wide": {"tube_width_mm": 60.0}},
     "oxo_ice_cream_scoop_trigger_keeper": {"wide": {"handle_span_mm": 36.0}},
     "platypus_quickdraw_backflush_adapter": {"loose": {"bottle_fit_adjustment_mm": 0.2}},
-    "charybdis_trackball_mount": {"wide_gap": {"board_to_ball_gap_mm": 6.0}},
-    "charybdis_nano_case": {"thick_plate": {"bottom_plate_thickness_mm": 3.0}},
-    "charybdis_nano_controller_holder": {"top_usb": {"usb_center_mm": 2.4}},
-    "charybdis_nano_wireless_case": {"small_battery": {"battery_width_mm": 21.0}},
+    "charybdis_nano": {
+        "wireless": {"variant": "wireless"},
+        "wireless_small_battery": {
+            "variant": "wireless",
+            "part": "bottom_plate",
+            "battery_width_mm": 21.0,
+        },
+        "top_usb": {"part": "controller", "usb_center_mm": 2.4},
+        "wide_trackball_gap": {"part": "trackball", "board_to_ball_gap_mm": 6.0},
+    },
 }
 
 Case = tuple[str, str]

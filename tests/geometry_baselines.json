@@ -1,564 +1,6 @@
 {
-  "charybdis_nano_case/default": {
-    "charybdis_nano_case_left_bottom_plate": {
-      "area": 13883.317914,
-      "center": [
-        50.079577,
-        15.579128,
-        -8.971501
-      ],
-      "maximum": [
-        114.2,
-        68.5,
-        -8.0
-      ],
-      "minimum": [
-        -11.4,
-        -50.0,
-        -10.0
-      ],
-      "solids": 1,
-      "valid": true,
-      "volume": 9350.847306
-    },
-    "charybdis_nano_case_left_case": {
-      "area": 34444.235644,
-      "center": [
-        54.183825,
-        17.029134,
-        4.385682
-      ],
-      "maximum": [
-        114.894279,
-        69.948968,
-        34.527494
-      ],
-      "minimum": [
-        -12.9,
-        -50.70785,
-        -8.0
-      ],
-      "solids": 1,
-      "valid": true,
-      "volume": 42322.628792
-    },
-    "charybdis_nano_case_right_bottom_plate": {
-      "area": 13577.130071,
-      "center": [
-        -52.651567,
-        14.983065,
-        -8.970622
-      ],
-      "maximum": [
-        11.4,
-        68.5,
-        -8.0
-      ],
-      "minimum": [
-        -114.2,
-        -55.2,
-        -10.0
-      ],
-      "solids": 1,
-      "valid": true,
-      "volume": 9071.047306
-    },
-    "charybdis_nano_case_right_case": {
-      "area": 38689.648827,
-      "center": [
-        -53.66228,
-        11.360272,
-        5.981154
-      ],
-      "maximum": [
-        12.9,
-        69.948968,
-        38.48282
-      ],
-      "minimum": [
-        -114.943242,
-        -58.04,
-        -8.0
-      ],
-      "solids": 1,
-      "valid": true,
-      "volume": 48208.750154
-    }
-  },
-  "charybdis_nano_case/thick_plate": {
-    "charybdis_nano_case_left_bottom_plate": {
-      "area": 15808.588668,
-      "center": [
-        50.01165,
-        15.433337,
-        -9.461903
-      ],
-      "maximum": [
-        114.2,
-        68.5,
-        -8.0
-      ],
-      "minimum": [
-        -11.4,
-        -50.0,
-        -11.0
-      ],
-      "solids": 1,
-      "valid": true,
-      "volume": 14304.744612
-    },
-    "charybdis_nano_case_left_case": {
-      "area": 34444.235644,
-      "center": [
-        54.183825,
-        17.029134,
-        4.385682
-      ],
-      "maximum": [
-        114.894279,
-        69.948968,
-        34.527494
-      ],
-      "minimum": [
-        -12.9,
-        -50.70785,
-        -8.0
-      ],
-      "solids": 1,
-      "valid": true,
-      "volume": 42322.628792
-    },
-    "charybdis_nano_case_right_bottom_plate": {
-      "area": 15489.206904,
-      "center": [
-        -52.562106,
-        14.865133,
-        -9.460752
-      ],
-      "maximum": [
-        11.4,
-        68.5,
-        -8.0
-      ],
-      "minimum": [
-        -114.2,
-        -55.2,
-        -11.0
-      ],
-      "solids": 1,
-      "valid": true,
-      "volume": 13885.044612
-    },
-    "charybdis_nano_case_right_case": {
-      "area": 38689.648827,
-      "center": [
-        -53.66228,
-        11.360272,
-        5.981154
-      ],
-      "maximum": [
-        12.9,
-        69.948968,
-        38.48282
-      ],
-      "minimum": [
-        -114.943242,
-        -58.04,
-        -8.0
-      ],
-      "solids": 1,
-      "valid": true,
-      "volume": 48208.750154
-    }
-  },
-  "charybdis_nano_controller_holder/default": {
-    "charybdis_nano_controller_holder_left_controller_holder": {
-      "area": 4285.337921,
-      "center": [
-        77.33321,
-        50.45594,
-        -4.732717
-      ],
-      "maximum": [
-        98.64,
-        66.5,
-        5.75
-      ],
-      "minimum": [
-        54.57,
-        26.1,
-        -7.9
-      ],
-      "solids": 1,
-      "valid": true,
-      "volume": 3541.240531
-    },
-    "charybdis_nano_controller_holder_right_controller_holder": {
-      "area": 4276.594682,
-      "center": [
-        -77.27921,
-        50.510508,
-        -4.728281
-      ],
-      "maximum": [
-        -54.57,
-        66.5,
-        5.75
-      ],
-      "minimum": [
-        -98.23,
-        26.1,
-        -7.9
-      ],
-      "solids": 1,
-      "valid": true,
-      "volume": 3531.844801
-    }
-  },
-  "charybdis_nano_controller_holder/top_usb": {
-    "charybdis_nano_controller_holder_left_controller_holder": {
-      "area": 4286.606977,
-      "center": [
-        77.336399,
-        50.439218,
-        -4.892215
-      ],
-      "maximum": [
-        98.64,
-        66.5,
-        5.75
-      ],
-      "minimum": [
-        54.57,
-        26.1,
-        -7.9
-      ],
-      "solids": 1,
-      "valid": true,
-      "volume": 3536.003889
-    },
-    "charybdis_nano_controller_holder_right_controller_holder": {
-      "area": 4277.863737,
-      "center": [
-        -77.282328,
-        50.493823,
-        -4.888198
-      ],
-      "maximum": [
-        -54.57,
-        66.5,
-        5.75
-      ],
-      "minimum": [
-        -98.23,
-        26.1,
-        -7.9
-      ],
-      "solids": 1,
-      "valid": true,
-      "volume": 3526.608158
-    }
-  },
-  "charybdis_nano_wireless_case/default": {
-    "charybdis_nano_wireless_case_display_retainer": {
-      "area": 762.711504,
-      "center": [
-        -1.265721,
-        -0.0,
-        0.8
-      ],
-      "maximum": [
-        21.9,
-        6.5,
-        1.6
-      ],
-      "minimum": [
-        -22.8,
-        -6.5,
-        0.0
-      ],
-      "solids": 1,
-      "valid": true,
-      "volume": 330.075753
-    },
-    "charybdis_nano_wireless_case_left_bottom_plate": {
-      "area": 23648.250333,
-      "center": [
-        50.40131,
-        16.899615,
-        -15.197353
-      ],
-      "maximum": [
-        115.0,
-        70.0,
-        -10.0
-      ],
-      "minimum": [
-        -12.9,
-        -50.8,
-        -16.5
-      ],
-      "solids": 1,
-      "valid": true,
-      "volume": 26961.928459
-    },
-    "charybdis_nano_wireless_case_left_case": {
-      "area": 45376.199746,
-      "center": [
-        54.321115,
-        14.992359,
-        3.060776
-      ],
-      "maximum": [
-        115.0,
-        70.0,
-        35.14842
-      ],
-      "minimum": [
-        -12.9,
-        -50.8,
-        -14.0
-      ],
-      "solids": 1,
-      "valid": true,
-      "volume": 62106.174601
-    },
-    "charybdis_nano_wireless_case_left_controller_tray": {
-      "area": 6192.203594,
-      "center": [
-        78.14156,
-        52.6476,
-        -8.223961
-      ],
-      "maximum": [
-        98.64,
-        66.5,
-        5.75
-      ],
-      "minimum": [
-        54.57,
-        26.1,
-        -13.9
-      ],
-      "solids": 1,
-      "valid": true,
-      "volume": 4952.494823
-    },
-    "charybdis_nano_wireless_case_right_bottom_plate": {
-      "area": 27904.112871,
-      "center": [
-        -49.18627,
-        8.02089,
-        -15.205744
-      ],
-      "maximum": [
-        12.9,
-        70.0,
-        -10.0
-      ],
-      "minimum": [
-        -115.0,
-        -58.04,
-        -16.5
-      ],
-      "solids": 1,
-      "valid": true,
-      "volume": 32074.099187
-    },
-    "charybdis_nano_wireless_case_right_case": {
-      "area": 57634.238164,
-      "center": [
-        -51.410917,
-        2.888313,
-        4.061802
-      ],
-      "maximum": [
-        12.9,
-        70.0,
-        38.48282
-      ],
-      "minimum": [
-        -115.0,
-        -58.04,
-        -14.0
-      ],
-      "solids": 1,
-      "valid": true,
-      "volume": 82009.349718
-    },
-    "charybdis_nano_wireless_case_right_controller_tray": {
-      "area": 6184.756689,
-      "center": [
-        -78.103271,
-        52.669356,
-        -8.219146
-      ],
-      "maximum": [
-        -54.57,
-        66.5,
-        5.75
-      ],
-      "minimum": [
-        -98.23,
-        26.1,
-        -13.9
-      ],
-      "solids": 1,
-      "valid": true,
-      "volume": 4947.609213
-    }
-  },
-  "charybdis_nano_wireless_case/small_battery": {
-    "charybdis_nano_wireless_case_display_retainer": {
-      "area": 762.711504,
-      "center": [
-        -1.265721,
-        -0.0,
-        0.8
-      ],
-      "maximum": [
-        21.9,
-        6.5,
-        1.6
-      ],
-      "minimum": [
-        -22.8,
-        -6.5,
-        0.0
-      ],
-      "solids": 1,
-      "valid": true,
-      "volume": 330.075753
-    },
-    "charybdis_nano_wireless_case_left_bottom_plate": {
-      "area": 23648.250333,
-      "center": [
-        50.427169,
-        16.899615,
-        -15.197353
-      ],
-      "maximum": [
-        115.0,
-        70.0,
-        -10.0
-      ],
-      "minimum": [
-        -12.9,
-        -50.8,
-        -16.5
-      ],
-      "solids": 1,
-      "valid": true,
-      "volume": 26961.928459
-    },
-    "charybdis_nano_wireless_case_left_case": {
-      "area": 45376.199746,
-      "center": [
-        54.321115,
-        14.992359,
-        3.060776
-      ],
-      "maximum": [
-        115.0,
-        70.0,
-        35.14842
-      ],
-      "minimum": [
-        -12.9,
-        -50.8,
-        -14.0
-      ],
-      "solids": 1,
-      "valid": true,
-      "volume": 62106.174601
-    },
-    "charybdis_nano_wireless_case_left_controller_tray": {
-      "area": 6192.203594,
-      "center": [
-        78.14156,
-        52.6476,
-        -8.223961
-      ],
-      "maximum": [
-        98.64,
-        66.5,
-        5.75
-      ],
-      "minimum": [
-        54.57,
-        26.1,
-        -13.9
-      ],
-      "solids": 1,
-      "valid": true,
-      "volume": 4952.494823
-    },
-    "charybdis_nano_wireless_case_right_bottom_plate": {
-      "area": 27904.112871,
-      "center": [
-        -49.208008,
-        8.02089,
-        -15.205744
-      ],
-      "maximum": [
-        12.9,
-        70.0,
-        -10.0
-      ],
-      "minimum": [
-        -115.0,
-        -58.04,
-        -16.5
-      ],
-      "solids": 1,
-      "valid": true,
-      "volume": 32074.099187
-    },
-    "charybdis_nano_wireless_case_right_case": {
-      "area": 57634.238164,
-      "center": [
-        -51.410917,
-        2.888313,
-        4.061802
-      ],
-      "maximum": [
-        12.9,
-        70.0,
-        38.48282
-      ],
-      "minimum": [
-        -115.0,
-        -58.04,
-        -14.0
-      ],
-      "solids": 1,
-      "valid": true,
-      "volume": 82009.349718
-    },
-    "charybdis_nano_wireless_case_right_controller_tray": {
-      "area": 6184.756689,
-      "center": [
-        -78.103271,
-        52.669356,
-        -8.219146
-      ],
-      "maximum": [
-        -54.57,
-        66.5,
-        5.75
-      ],
-      "minimum": [
-        -98.23,
-        26.1,
-        -13.9
-      ],
-      "solids": 1,
-      "valid": true,
-      "volume": 4947.609213
-    }
-  },
-  "charybdis_trackball_mount/default": {
-    "charybdis_trackball_mount_bearing_ring": {
+  "charybdis_nano/default": {
+    "charybdis_nano_trackball_bearing_ring": {
       "area": 4229.222434,
       "center": [
         -0.003235,
@@ -579,7 +21,7 @@
       "valid": true,
       "volume": 5973.903494
     },
-    "charybdis_trackball_mount_lens_adapter": {
+    "charybdis_nano_trackball_lens_adapter": {
       "area": 1729.660445,
       "center": [
         0.501916,
@@ -600,7 +42,7 @@
       "valid": true,
       "volume": 1964.812916
     },
-    "charybdis_trackball_mount_sensor_cover": {
+    "charybdis_nano_trackball_sensor_cover": {
       "area": 3219.236586,
       "center": [
         -1.257623,
@@ -621,7 +63,263 @@
       "valid": true,
       "volume": 1853.393261
     },
-    "charybdis_trackball_mount_top_housing": {
+    "charybdis_nano_trackball_top_housing": {
+      "area": 4005.702451,
+      "center": [
+        0.570889,
+        -0.939687,
+        -8.145903
+      ],
+      "maximum": [
+        22.8,
+        22.8,
+        -1.0
+      ],
+      "minimum": [
+        -22.8,
+        -22.8,
+        -19.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 3731.710332
+    },
+    "charybdis_nano_wired_left_bottom_plate": {
+      "area": 23146.650333,
+      "center": [
+        50.103654,
+        16.971828,
+        -15.234776
+      ],
+      "maximum": [
+        115.0,
+        70.0,
+        -14.0
+      ],
+      "minimum": [
+        -12.9,
+        -50.8,
+        -16.5
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 26650.008459
+    },
+    "charybdis_nano_wired_left_case": {
+      "area": 44317.421336,
+      "center": [
+        54.99779,
+        15.550419,
+        3.222486
+      ],
+      "maximum": [
+        115.0,
+        70.0,
+        35.14842
+      ],
+      "minimum": [
+        -12.9,
+        -50.8,
+        -14.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 63328.055374
+    },
+    "charybdis_nano_wired_left_controller_holder": {
+      "area": 5630.833508,
+      "center": [
+        77.792451,
+        50.777703,
+        -8.551687
+      ],
+      "maximum": [
+        98.64,
+        66.5,
+        5.75
+      ],
+      "minimum": [
+        54.57,
+        26.1,
+        -13.9
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 5542.204559
+    },
+    "charybdis_nano_wired_right_bottom_plate": {
+      "area": 27402.512871,
+      "center": [
+        -48.92459,
+        7.994286,
+        -15.237226
+      ],
+      "maximum": [
+        12.9,
+        70.0,
+        -14.0
+      ],
+      "minimum": [
+        -115.0,
+        -58.04,
+        -16.5
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 31762.179187
+    },
+    "charybdis_nano_wired_right_case": {
+      "area": 56575.42142,
+      "center": [
+        -51.968502,
+        3.490618,
+        4.170147
+      ],
+      "maximum": [
+        12.9,
+        70.0,
+        38.48282
+      ],
+      "minimum": [
+        -115.0,
+        -58.04,
+        -14.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 83231.230516
+    },
+    "charybdis_nano_wired_right_controller_holder": {
+      "area": 5617.86417,
+      "center": [
+        -77.718161,
+        50.871403,
+        -8.547788
+      ],
+      "maximum": [
+        -54.57,
+        66.5,
+        5.75
+      ],
+      "minimum": [
+        -98.23,
+        26.1,
+        -13.9
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 5516.931088
+    }
+  },
+  "charybdis_nano/top_usb": {
+    "charybdis_nano_wired_left_controller_holder": {
+      "area": 5632.102563,
+      "center": [
+        77.794922,
+        50.767329,
+        -8.653375
+      ],
+      "maximum": [
+        98.64,
+        66.5,
+        5.75
+      ],
+      "minimum": [
+        54.57,
+        26.1,
+        -13.9
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 5536.967916
+    },
+    "charybdis_nano_wired_right_controller_holder": {
+      "area": 5619.133226,
+      "center": [
+        -77.720573,
+        50.86107,
+        -8.649938
+      ],
+      "maximum": [
+        -54.57,
+        66.5,
+        5.75
+      ],
+      "minimum": [
+        -98.23,
+        26.1,
+        -13.9
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 5511.694445
+    }
+  },
+  "charybdis_nano/wide_trackball_gap": {
+    "charybdis_nano_trackball_bearing_ring": {
+      "area": 4290.648399,
+      "center": [
+        -0.002872,
+        0.109284,
+        -16.48726
+      ],
+      "maximum": [
+        22.33,
+        22.33,
+        -5.741763
+      ],
+      "minimum": [
+        -22.33,
+        -22.33,
+        -23.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 6136.547266
+    },
+    "charybdis_nano_trackball_lens_adapter": {
+      "area": 1729.373939,
+      "center": [
+        0.504337,
+        -0.723573,
+        2.148318
+      ],
+      "maximum": [
+        14.830593,
+        14.57813,
+        4.1
+      ],
+      "minimum": [
+        -14.760156,
+        -14.87,
+        0.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 1969.130533
+    },
+    "charybdis_nano_trackball_sensor_cover": {
+      "area": 3219.236586,
+      "center": [
+        -1.257623,
+        -0.546732,
+        -28.044809
+      ],
+      "maximum": [
+        22.140888,
+        22.33,
+        -24.6
+      ],
+      "minimum": [
+        -22.33,
+        -22.33,
+        -29.1
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 1853.393261
+    },
+    "charybdis_nano_trackball_top_housing": {
       "area": 4005.702451,
       "center": [
         0.570889,
@@ -643,13 +341,13 @@
       "volume": 3731.710332
     }
   },
-  "charybdis_trackball_mount/wide_gap": {
-    "charybdis_trackball_mount_bearing_ring": {
-      "area": 4290.648399,
+  "charybdis_nano/wireless": {
+    "charybdis_nano_trackball_bearing_ring": {
+      "area": 4229.222434,
       "center": [
-        -0.002872,
-        0.109284,
-        -16.48726
+        -0.003235,
+        0.112113,
+        -16.314737
       ],
       "maximum": [
         22.33,
@@ -659,18 +357,18 @@
       "minimum": [
         -22.33,
         -22.33,
-        -23.0
+        -22.8
       ],
       "solids": 1,
       "valid": true,
-      "volume": 6136.547266
+      "volume": 5973.903494
     },
-    "charybdis_trackball_mount_lens_adapter": {
-      "area": 1729.373939,
+    "charybdis_nano_trackball_lens_adapter": {
+      "area": 1729.660445,
       "center": [
-        0.504337,
-        -0.723573,
-        2.148318
+        0.501916,
+        -0.725932,
+        2.145194
       ],
       "maximum": [
         14.830593,
@@ -684,30 +382,30 @@
       ],
       "solids": 1,
       "valid": true,
-      "volume": 1969.130533
+      "volume": 1964.812916
     },
-    "charybdis_trackball_mount_sensor_cover": {
+    "charybdis_nano_trackball_sensor_cover": {
       "area": 3219.236586,
       "center": [
         -1.257623,
         -0.546732,
-        -28.044809
+        -27.844809
       ],
       "maximum": [
         22.140888,
         22.33,
-        -24.6
+        -24.4
       ],
       "minimum": [
         -22.33,
         -22.33,
-        -29.1
+        -28.9
       ],
       "solids": 1,
       "valid": true,
       "volume": 1853.393261
     },
-    "charybdis_trackball_mount_top_housing": {
+    "charybdis_nano_trackball_top_housing": {
       "area": 4005.702451,
       "center": [
         0.570889,
@@ -727,6 +425,197 @@
       "solids": 1,
       "valid": true,
       "volume": 3731.710332
+    },
+    "charybdis_nano_wireless_display_retainer": {
+      "area": 762.711504,
+      "center": [
+        -1.265721,
+        -0.0,
+        0.8
+      ],
+      "maximum": [
+        21.9,
+        6.5,
+        1.6
+      ],
+      "minimum": [
+        -22.8,
+        -6.5,
+        0.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 330.075753
+    },
+    "charybdis_nano_wireless_left_bottom_plate": {
+      "area": 23648.250333,
+      "center": [
+        50.40131,
+        16.899615,
+        -15.197353
+      ],
+      "maximum": [
+        115.0,
+        70.0,
+        -10.0
+      ],
+      "minimum": [
+        -12.9,
+        -50.8,
+        -16.5
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 26961.928459
+    },
+    "charybdis_nano_wireless_left_case": {
+      "area": 45376.199746,
+      "center": [
+        54.321115,
+        14.992359,
+        3.060776
+      ],
+      "maximum": [
+        115.0,
+        70.0,
+        35.14842
+      ],
+      "minimum": [
+        -12.9,
+        -50.8,
+        -14.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 62106.174601
+    },
+    "charybdis_nano_wireless_left_controller_holder": {
+      "area": 5429.970748,
+      "center": [
+        77.330107,
+        51.059325,
+        -8.138045
+      ],
+      "maximum": [
+        98.64,
+        66.5,
+        5.75
+      ],
+      "minimum": [
+        54.57,
+        26.1,
+        -13.9
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 5341.20611
+    },
+    "charybdis_nano_wireless_right_bottom_plate": {
+      "area": 27904.112871,
+      "center": [
+        -49.18627,
+        8.02089,
+        -15.205744
+      ],
+      "maximum": [
+        12.9,
+        70.0,
+        -10.0
+      ],
+      "minimum": [
+        -115.0,
+        -58.04,
+        -16.5
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 32074.099187
+    },
+    "charybdis_nano_wireless_right_case": {
+      "area": 57634.238164,
+      "center": [
+        -51.410917,
+        2.888313,
+        4.061802
+      ],
+      "maximum": [
+        12.9,
+        70.0,
+        38.48282
+      ],
+      "minimum": [
+        -115.0,
+        -58.04,
+        -14.0
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 82009.349718
+    },
+    "charybdis_nano_wireless_right_controller_holder": {
+      "area": 5417.001411,
+      "center": [
+        -77.250809,
+        51.157906,
+        -8.132033
+      ],
+      "maximum": [
+        -54.57,
+        66.5,
+        5.75
+      ],
+      "minimum": [
+        -98.23,
+        26.1,
+        -13.9
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 5315.932639
+    }
+  },
+  "charybdis_nano/wireless_small_battery": {
+    "charybdis_nano_wireless_left_bottom_plate": {
+      "area": 23648.250333,
+      "center": [
+        50.427169,
+        16.899615,
+        -15.197353
+      ],
+      "maximum": [
+        115.0,
+        70.0,
+        -10.0
+      ],
+      "minimum": [
+        -12.9,
+        -50.8,
+        -16.5
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 26961.928459
+    },
+    "charybdis_nano_wireless_right_bottom_plate": {
+      "area": 27904.112871,
+      "center": [
+        -49.208008,
+        8.02089,
+        -15.205744
+      ],
+      "maximum": [
+        12.9,
+        70.0,
+        -10.0
+      ],
+      "minimum": [
+        -115.0,
+        -58.04,
+        -16.5
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 32074.099187
     }
   },
   "dutch_blitz_storage_box/default": {

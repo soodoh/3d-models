@@ -1,4 +1,4 @@
-"""Holder for a handwired nice!nano, audio jack, and reset button in the Charybdis Nano case."""
+"""Rear holders for the controller and reset button, with an audio jack or a power switch."""
 
 from __future__ import annotations
 
@@ -6,38 +6,15 @@ import math
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
-from print_models.models import charybdis_nano_case as nano
+from print_models.models import _charybdis_nano_shell as nano
+from print_models.models._charybdis_nano_enclosure import FLOOR_Z_MM
 from print_models.solids import cone_between, cylinders_at
 
 if TYPE_CHECKING:
     from build123d import Part
 
-NAME = "charybdis_nano_controller_holder"
-DESCRIPTION = "Rear holders for a nice!nano, PJ-320A jack, and reset button in charybdis_nano_case."
-PARAMETERS = {
-    "controller_width_mm": 18.0,
-    "controller_length_mm": 33.0,
-    "usb_center_mm": 0.8,
-    "jack_width_mm": 6.1,
-    "jack_length_mm": 12.1,
-    "fit_clearance_mm": 0.25,
-}
-PRINT_NOTES = (
-    "Print flat, as exported, without supports. Measure the controller and the jack first: "
-    "usb_center_mm is the height of the USB-C port's center above the underside of the controller "
-    "board, and jack_length_mm leaves out the round nose. Solder the wires before mounting. Put "
-    "the controller in with its parts facing up, front edge first, on 1 mm double-sided foam "
-    "tape. The PJ-320A jack drops in upside down, with its legs facing up; fix it with a little "
-    "hot glue. The 4x4x1.5 mm reset button slides in from above with its actuator facing out, and "
-    "is pressed with a paperclip. Set an M4 heat-set insert (6 mm wide, 4-5 mm long) flush with "
-    "the underside of each tab in the case; a 5 mm one pushes through the thin skin above the left "
-    "half's blind hole. Attach each holder with two M4x8 countersunk screws before the bottom "
-    "plate. Dimensions are derived from the Bastard Keyboards Charybdis Nano by Quentin Lebastard, "
-    "CC BY-NC-SA 4.0; keep that attribution and license for redistributed derivatives."
-)
-
 WALL_MM = 1.2
-BOTTOM_Z_MM = nano.BASE_Z_MM + 0.1
+BOTTOM_Z_MM = FLOOR_Z_MM + 0.1
 FLOOR_MM = 1.4
 # The ports sit in pockets this far back in the rear plate, behind a skin of the second size.
 PORT_FACE_Y_MM = 62.3
@@ -45,7 +22,7 @@ SKIN_MM = 1.4
 
 # The right wall stays clear of the case's tab, so a wider controller moves everything else left.
 TRAY_RIGHT_X_MM = -64.6
-BOARD_BOTTOM_Z_MM = -4.1
+BOARD_BOTTOM_Z_MM = -8.1
 BOARD_SLOT_MM = 2.0
 BOARD_STOP_MM = 1.2
 TAPE_MM = 1.0
@@ -54,35 +31,49 @@ PAD_HALF_WIDTH_MM = 6.0
 USB_OPENING_MM = (9.8, 3.8)
 USB_RECESS_MM = (12.4, 7.4)
 
-JACK_CENTER_Z_MM = -3.0
+JACK_CENTER_Z_MM = -7.0
 JACK_HEIGHT_MM = 5.0
+# Just below the inside of the case's curved side wall.
+JACK_WALL_TOP_Z_MM = nano.BASE_Z_MM - 0.1
 JACK_NOSE_RADIUS_MM = 2.7
 JACK_NOSE_LENGTH_MM = 2.0
 JACK_RECESS_RADIUS_MM = 4.5
 
+# Body pocket of an SS12D00 slide switch as (x, z), then the slot for its lever.
+SWITCH_X_MM = -88.0
+SWITCH_Z_MM = -2.6
+SWITCH_POCKET_MM = (8.8, 3.8)
+SWITCH_SLOT_MM = (4.6, 1.9)
+SWITCH_FACE_Y_MM = 65.3
+
 BUTTON_X_MM = -67.9
 BUTTON_MM = 4.2
 BUTTON_LEGS_MM = 6.4
-BUTTON_BOTTOM_Z_MM = -0.2
+BUTTON_BOTTOM_Z_MM = -4.2
 BUTTON_FACE_Y_MM = 62.7
 BUTTON_BACK_Y_MM = 61.1
 BUTTON_HOLE_RADIUS_MM = 0.9
 
 POST_RADIUS_MM = 4.5
-ARM_MM = 3.0
 SCREW_RADIUS_MM = 2.2
+# The outer face of an M4x8 countersunk head, so its tip ends at the top of the case's tab.
+SCREW_HEAD_Z_MM = -7.9
+ARM_TOP_Z_MM = -4.9
 
 
 def build(
+    has_jack: bool,
     controller_width_mm: float = 18.0,
     controller_length_mm: float = 33.0,
     usb_center_mm: float = 0.8,
     jack_width_mm: float = 6.1,
     jack_length_mm: float = 12.1,
     fit_clearance_mm: float = 0.25,
-) -> dict[str, Part]:
-    """Build the holders for both halves."""
-    from build123d import Plane
+) -> tuple[Part, Part]:
+    """Build the right and left holders, both in right-half coordinates.
+
+    They take a PJ-320A audio jack, or an SS12D00 power switch instead.
+    """
 
     for name, value, low, high in (
         ("controller_width_mm", controller_width_mm, 17.5, 18.5),
@@ -94,9 +85,10 @@ def build(
     ):
         if not low <= value <= high:
             raise ValueError(f"{name} must be between {low} and {high}")
-    holders = [
+    right, left = (
         _build_holder(
             holes,
+            has_jack,
             controller_width_mm,
             controller_length_mm,
             usb_center_mm,
@@ -105,11 +97,8 @@ def build(
             fit_clearance_mm,
         )
         for holes in (nano.RIGHT_TAB_HOLES, nano.LEFT_TAB_HOLES)
-    ]
-    return {
-        "right_controller_holder": holders[0],
-        "left_controller_holder": holders[1].mirror(Plane.YZ),
-    }
+    )
+    return right, left
 
 
 def controller_center_x(controller_width_mm: float, clearance_mm: float) -> float:
@@ -125,6 +114,7 @@ def jack_center_x(controller_width_mm: float, jack_width_mm: float, clearance_mm
 
 def _build_holder(
     tab_holes: Sequence[tuple[float, float, float]],
+    has_jack: bool,
     board_width_mm: float,
     board_length_mm: float,
     usb_center_mm: float,
@@ -167,23 +157,26 @@ def _build_holder(
             (board_back, board_back + 20.0),
             (BOTTOM_Z_MM, BOARD_BOTTOM_Z_MM - TAPE_MM),
         ),
-        # Floor, left wall, and stop of the jack.
-        box(
-            (jack_left, tray_x[0] + WALL_MM),
-            (jack_back - WALL_MM, joint_y),
-            (BOTTOM_Z_MM, jack_bottom),
-        ),
-        box(
-            (jack_left, jack_left + WALL_MM),
-            (jack_back - WALL_MM, joint_y),
-            (BOTTOM_Z_MM, JACK_CENTER_Z_MM),
-        ),
-        box(
-            (jack_left, tray_x[0] + WALL_MM),
-            (jack_back - WALL_MM, jack_back),
-            (BOTTOM_Z_MM, JACK_CENTER_Z_MM),
-        ),
     ]
+    if has_jack:
+        holder += [
+            # Floor, left wall, and stop of the jack.
+            box(
+                (jack_left, tray_x[0] + WALL_MM),
+                (jack_back - WALL_MM, joint_y),
+                (BOTTOM_Z_MM, jack_bottom),
+            ),
+            box(
+                (jack_left, jack_left + WALL_MM),
+                (jack_back - WALL_MM, joint_y),
+                (BOTTOM_Z_MM, JACK_WALL_TOP_Z_MM),
+            ),
+            box(
+                (jack_left, tray_x[0] + WALL_MM),
+                (jack_back - WALL_MM, jack_back),
+                (BOTTOM_Z_MM, JACK_WALL_TOP_Z_MM),
+            ),
+        ]
     # Guide the controller at its corners and leave its sides open for the wires.
     for x in (tray_x[0], tray_x[1] - WALL_MM):
         for y_range in (
@@ -216,19 +209,6 @@ def _build_holder(
             (skin_y, outside_y + 1.0),
             (usb_z - recess_height, usb_z + recess_height),
         ),
-        # The jack drops in from above, so its body and its round nose both get open slots.
-        box(
-            (jack_x - jack_half, jack_x + jack_half),
-            (plate_y - 0.1, PORT_FACE_Y_MM),
-            (jack_bottom, above),
-        ),
-        box(
-            (jack_x - JACK_NOSE_RADIUS_MM, jack_x + JACK_NOSE_RADIUS_MM),
-            (plate_y - 0.1, PORT_FACE_Y_MM + JACK_NOSE_LENGTH_MM + 0.2),
-            (JACK_CENTER_Z_MM, above),
-        ),
-        _bore(jack_x, JACK_CENTER_Z_MM, JACK_NOSE_RADIUS_MM, plate_y - 0.1, skin_y + 0.1),
-        _bore(jack_x, JACK_CENTER_Z_MM, JACK_RECESS_RADIUS_MM, skin_y, outside_y + 1.0),
         # The button's body, then its legs, then the hole for a paperclip.
         box(
             (BUTTON_X_MM - BUTTON_MM / 2.0, BUTTON_X_MM + BUTTON_MM / 2.0),
@@ -248,6 +228,34 @@ def _build_holder(
             outside_y + 1.0,
         ),
     ]
+    if has_jack:
+        cuts += [
+            # The jack drops in from above, so its body and its round nose both get open slots.
+            box(
+                (jack_x - jack_half, jack_x + jack_half),
+                (plate_y - 0.1, PORT_FACE_Y_MM),
+                (jack_bottom, above),
+            ),
+            box(
+                (jack_x - JACK_NOSE_RADIUS_MM, jack_x + JACK_NOSE_RADIUS_MM),
+                (plate_y - 0.1, PORT_FACE_Y_MM + JACK_NOSE_LENGTH_MM + 0.2),
+                (JACK_CENTER_Z_MM, above),
+            ),
+            _bore(jack_x, JACK_CENTER_Z_MM, JACK_NOSE_RADIUS_MM, plate_y - 0.1, skin_y + 0.1),
+            _bore(jack_x, JACK_CENTER_Z_MM, JACK_RECESS_RADIUS_MM, skin_y, outside_y + 1.0),
+        ]
+    else:
+        for (width, height), y_range in (
+            (SWITCH_POCKET_MM, (plate_y - 0.1, SWITCH_FACE_Y_MM)),
+            (SWITCH_SLOT_MM, (SWITCH_FACE_Y_MM - 0.1, outside_y + 1.0)),
+        ):
+            cuts.append(
+                box(
+                    (SWITCH_X_MM - width / 2.0, SWITCH_X_MM + width / 2.0),
+                    y_range,
+                    (SWITCH_Z_MM - height / 2.0, SWITCH_Z_MM + height / 2.0),
+                )
+            )
     centers = [(x, y) for x, y, _ in tab_holes]
     cuts.append(cylinders_at(centers, SCREW_RADIUS_MM, BOTTOM_Z_MM - 0.1, 12.0))
     cuts += _countersinks(centers)
@@ -288,15 +296,11 @@ def _screw_arms(
             )
             for angle in range(0, 360, 10)
         ]
-        # The rear plate is beside the second post, so that arm joins the tray further forward.
-        ends = [(side_x + inward, y + dy) for dy in (-POST_RADIUS_MM, 2.0)]
+        # Stay clear of the battery pocket in front and the rear plate behind.
+        ends = [(side_x + inward, y + dy) for dy in (-3.0, 2.0)]
         parts.append(
             nano.hull(
-                [
-                    (px, py, z)
-                    for px, py in (*rim, *ends)
-                    for z in (BOTTOM_Z_MM, BOTTOM_Z_MM + ARM_MM)
-                ]
+                [(px, py, z) for px, py in (*rim, *ends) for z in (BOTTOM_Z_MM, ARM_TOP_Z_MM)]
             )
         )
         parts.append(cylinders_at(((x, y),), POST_RADIUS_MM, BOTTOM_Z_MM, top_mm - BOTTOM_Z_MM))
@@ -306,10 +310,11 @@ def _screw_arms(
 def _countersinks(centers: Sequence[tuple[float, float]]) -> list[Part]:
     from build123d import Pos
 
-    start = BOTTOM_Z_MM - 0.1
+    start = SCREW_HEAD_Z_MM - 0.1
     radius = nano.SCREW_HEAD_RADIUS_MM + 0.15
     head = cone_between((start, radius), (start + radius - SCREW_RADIUS_MM, SCREW_RADIUS_MM))
-    return [Pos(x, y, 0.0) * head for x, y in centers]
+    shaft = cylinders_at(((0.0, 0.0),), radius, BOTTOM_Z_MM - 0.1, start - BOTTOM_Z_MM + 0.1)
+    return [Pos(x, y, 0.0) * (head + shaft) for x, y in centers]
 
 
 def _bore(x: float, z: float, radius_mm: float, y_min: float, y_max: float) -> Part:
