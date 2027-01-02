@@ -117,6 +117,7 @@ VARIANTS: dict[str, dict[str, dict[str, Any]]] = {
     "platypus_quickdraw_backflush_adapter": {"loose": {"bottle_fit_adjustment_mm": 0.2}},
     "charybdis_trackball_mount": {"wide_gap": {"board_to_ball_gap_mm": 6.0}},
     "charybdis_nano_case": {"thick_plate": {"bottom_plate_thickness_mm": 3.0}},
+    "charybdis_nano_wireless_case": {"small_battery": {"battery_width_mm": 21.0}},
 }
 
 Case = tuple[str, str]

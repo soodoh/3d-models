@@ -244,10 +244,10 @@ def build(
     """Build both halves with their bottom plates."""
     from build123d import Plane
 
-    _validate(switch_opening_mm, insert_hole_diameter_mm, bottom_plate_thickness_mm)
+    validate(switch_opening_mm, insert_hole_diameter_mm, bottom_plate_thickness_mm)
     insert_radius_mm = insert_hole_diameter_mm / 2.0
-    right = _build_case(True, switch_opening_mm, insert_radius_mm)
-    left = _build_case(False, switch_opening_mm, insert_radius_mm)
+    right = build_half(True, switch_opening_mm, insert_radius_mm)
+    left = build_half(False, switch_opening_mm, insert_radius_mm)
     return {
         "right_case": right,
         "left_case": left.mirror(Plane.YZ),
@@ -279,7 +279,16 @@ def key_layout(has_ball: bool) -> dict[KeyName, Key]:
     return keys
 
 
-def _build_case(has_ball: bool, switch_opening_mm: float, insert_radius_mm: float) -> Part:
+def build_half(
+    has_ball: bool,
+    switch_opening_mm: float,
+    insert_radius_mm: float,
+    *,
+    extra_bodies: Sequence[Part | Solid] = (),
+    extra_cuts: Sequence[Part] = (),
+    open_side: bool = True,
+) -> Part:
+    """Build one half in right-half coordinates, with optional additions for other cases."""
     from build123d import Part
 
     keys = key_layout(has_ball)
@@ -302,11 +311,14 @@ def _build_case(has_ball: bool, switch_opening_mm: float, insert_radius_mm: floa
         *_curved_wall(outline.INDEX_WALL, keys),
         *_curved_wall((*outline.THUMB_BRIDGE, thumb_wall[0]), keys),
     ]
-    bodies.append(Part() + side - _side_cut(has_ball))
+    if open_side:
+        bodies.append(Part() + side - _side_cut(has_ball))
+    else:
+        bodies += side
     bodies.append(_rear_corner(keys))
     if has_ball:
         bodies += _ball_supports(keys)
-    case = Part() + bodies
+    case = Part() + [*bodies, *extra_bodies]
 
     screws = RIGHT_SCREWS if has_ball else LEFT_SCREWS
     tab_holes = RIGHT_TAB_HOLES if has_ball else LEFT_TAB_HOLES
@@ -317,7 +329,7 @@ def _build_case(has_ball: bool, switch_opening_mm: float, insert_radius_mm: floa
     ]
     cuts += [
         cylinders_at(screws, insert_radius_mm, BASE_Z_MM - 1.0, 5.5),
-        *(_rear_cut(profile, y_min, y_max) for y_min, y_max, profile in PORT_CUTS),
+        *(rear_cut(profile, y_min, y_max) for y_min, y_max, profile in PORT_CUTS),
     ]
     hole_bottom_mm = TAB_Z_MM[0] - 0.1
     cuts += [
@@ -326,7 +338,7 @@ def _build_case(has_ball: bool, switch_opening_mm: float, insert_radius_mm: floa
     ]
     if has_ball:
         cuts += _ball_cuts()
-    return case - cuts
+    return case - [*cuts, *extra_cuts]
 
 
 def _key_plates(keys: dict[KeyName, Key], has_ball: bool) -> list[Solid]:
@@ -346,14 +358,14 @@ def _key_plates(keys: dict[KeyName, Key], has_ball: bool) -> list[Solid]:
     for column in range(len(COLUMNS)):
         for row in ROWS:
             pieces.append(
-                _hull([*side((column, row), -KEY_HALF_MM), *side((column, row), KEY_HALF_MM)])
+                hull([*side((column, row), -KEY_HALF_MM), *side((column, row), KEY_HALF_MM)])
             )
         for row in ROWS[:-1]:
             corners = [edge((column, row), x, KEY_HALF_MM) for x in (-KEY_HALF_MM, KEY_HALF_MM)]
             corners += [
                 edge((column, row + 1), x, -KEY_HALF_MM) for x in (-KEY_HALF_MM, KEY_HALF_MM)
             ]
-            pieces.append(_hull([point for corner in corners for point in corner]))
+            pieces.append(hull([point for corner in corners for point in corner]))
 
     # Neighboring columns are joined at the back row, and at the front row where nothing is open.
     webs = [(1, 1), (2, 1), (3, 1), (0, -1), (1, -1)]
@@ -361,7 +373,7 @@ def _key_plates(keys: dict[KeyName, Key], has_ball: bool) -> list[Solid]:
         webs.append((3, -1))
     for column, row in webs:
         pieces.append(
-            _hull([*side((column, row), KEY_HALF_MM), *side((column + 1, row), -KEY_HALF_MM)])
+            hull([*side((column, row), KEY_HALF_MM), *side((column + 1, row), -KEY_HALF_MM)])
         )
 
     thumbs = [name for name in keys if isinstance(name, str)]
@@ -369,10 +381,10 @@ def _key_plates(keys: dict[KeyName, Key], has_ball: bool) -> list[Solid]:
     last_edge_mm = 11.5 if has_ball else 8.5
     for name in thumbs:
         xs = (-half, last_edge_mm if name == thumbs[-1] else half)
-        pieces.append(_hull([p for x in xs for y in (-half, half) for p in edge(name, x, y)]))
+        pieces.append(hull([p for x in xs for y in (-half, half) for p in edge(name, x, y)]))
     for first, second in pairwise(thumbs):
         pieces.append(
-            _hull(
+            hull(
                 [p for y in (-half, half) for p in (*edge(first, half, y), *edge(second, -half, y))]
             )
         )
@@ -409,7 +421,7 @@ def _base_walls(has_ball: bool) -> list[Part]:
             )
             for angle in range(0, 360, 10)
         ]
-        walls.append(_hull([(x, y, z) for x, y in [*boss, *wall_points] for z in TAB_Z_MM]))
+        walls.append(hull([(x, y, z) for x, y in [*boss, *wall_points] for z in TAB_Z_MM]))
     return walls
 
 
@@ -417,12 +429,12 @@ def _curved_wall(
     stations: Iterable[Station | FreeStation], keys: dict[KeyName, Key]
 ) -> list[Solid]:
     """Sweep a wall that rises from the base and curves into the edges of the key plates."""
-    profiles = [_wall_profile(station, keys) for station in stations]
+    profiles = [wall_profile(station, keys) for station in stations]
     # One solid per step keeps the union reliable where the wall folds tightly around a corner.
-    return [_strip(pair) for pair in pairwise(profiles)]
+    return [strip(pair) for pair in pairwise(profiles)]
 
 
-def _wall_profile(
+def wall_profile(
     station: Station | FreeStation, keys: dict[KeyName, Key]
 ) -> tuple[list[Vector], list[Vector]]:
     """Return the outer and inner curve of one wall profile, from the base upward."""
@@ -468,10 +480,10 @@ def _wall_profile(
 
 def _rear_corner(keys: dict[KeyName, Key]) -> Solid:
     """Join the back wall to the low wall beside the index column."""
-    outer, inner = _wall_profile(outline.REAR_WALL[0], keys)
+    outer, inner = wall_profile(outline.REAR_WALL[0], keys)
     high = [point for point in (*outer, *inner) if 2.0 < point[2] < 16.0]
     low = [(x, y, z) for x, y in ((-95.0, 62.2), (-95.0, 65.9)) for z in (2.0, 5.5)]
-    return _hull([*high, *low])
+    return hull([*high, *low])
 
 
 def _ball_supports(keys: dict[KeyName, Key]) -> list[Part | Solid]:
@@ -492,9 +504,9 @@ def _ball_supports(keys: dict[KeyName, Key]) -> list[Part | Solid]:
 
     legs: list[Part | Solid] = [ring]
     for profiles in (*outline.BALL_LEGS, outline.RING_WEB):
-        legs += [_strip(pair) for pair in pairwise(profiles)]
+        legs += [strip(pair) for pair in pairwise(profiles)]
     legs += [
-        _hull([_ball_point(x, y, axial) for axial, points in pad for x, y in points])
+        hull([ball_point(x, y, axial) for axial, points in pad for x, y in points])
         for pad in RING_PADS
     ]
     # The front wall rises to the bottom edge of the middle and ring finger plates.
@@ -507,7 +519,7 @@ def _ball_supports(keys: dict[KeyName, Key]) -> list[Part | Solid]:
             for z in (0.0, -PLATE_MM)
         ]
         xs = (min(p[0] for p in plate), max(p[0] for p in plate))
-        legs.append(_hull([*plate, *((x, y, -2.0) for x in xs for y in wall)]))
+        legs.append(hull([*plate, *((x, y, -2.0) for x in xs for y in wall)]))
     return legs
 
 
@@ -545,7 +557,7 @@ def _switch_cut(key: Key, opening_mm: float, front_notch: bool) -> Part:
     return plane * (opening + notch)
 
 
-def _rear_cut(profile: Sequence[Point], y_min: float, y_max: float) -> Part:
+def rear_cut(profile: Sequence[Point], y_min: float, y_max: float) -> Part:
     from build123d import Face, Wire, extrude
 
     face = Face(Wire.make_polygon([(x, y_min, z) for x, z in profile], close=True))
@@ -587,10 +599,10 @@ def _build_bottom_plate(has_ball: bool, thickness_mm: float) -> Part:
 def _ring_point(angle_degrees: float, radius_mm: float) -> Vector:
     """Return a point on the top of the ball ring; zero degrees is its highest side."""
     angle = math.radians(angle_degrees)
-    return _ball_point(radius_mm * math.cos(angle), radius_mm * math.sin(angle), BALL_LIP_TOP_MM)
+    return ball_point(radius_mm * math.cos(angle), radius_mm * math.sin(angle), BALL_LIP_TOP_MM)
 
 
-def _ball_point(x: float, y: float, axial: float) -> Vector:
+def ball_point(x: float, y: float, axial: float) -> Vector:
     """Convert a point measured from the ball center and along its seat axis."""
     return _combine(
         BALL_CENTER,
@@ -600,7 +612,7 @@ def _ball_point(x: float, y: float, axial: float) -> Vector:
     )
 
 
-def _strip(profiles: Sequence[tuple[Sequence[Vector], Sequence[Vector]]]) -> Solid:
+def strip(profiles: Sequence[tuple[Sequence[Vector], Sequence[Vector]]]) -> Solid:
     """Join matching outer and inner curves into one closed solid of triangles."""
     sections = [[*outer, *reversed(inner)] for outer, inner in profiles]
     count = len(sections[0])
@@ -618,7 +630,7 @@ def _strip(profiles: Sequence[tuple[Sequence[Vector], Sequence[Vector]]]) -> Sol
     return _solid(triangles)
 
 
-def _hull(points: Sequence[Vector]) -> Solid:
+def hull(points: Sequence[Vector]) -> Solid:
     """Return the convex hull of the points."""
     from scipy.spatial import ConvexHull
 
@@ -693,7 +705,7 @@ def _unit(a: Sequence[float]) -> Vector:
     return (a[0] / length, a[1] / length, a[2] / length)
 
 
-def _validate(
+def validate(
     switch_opening_mm: float, insert_hole_diameter_mm: float, bottom_plate_thickness_mm: float
 ) -> None:
     if not 13.5 <= switch_opening_mm <= 14.5:
