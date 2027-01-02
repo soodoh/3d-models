@@ -13,6 +13,9 @@ from print_models.solids import cone_between, cylinders_at
 if TYPE_CHECKING:
     from build123d import Part
 
+# Sizes below come from the SuperMini nRF52840 drawing (33.0 x 17.78 mm), the PJ-320A, SS-12D00, and
+# MLD-TS-4X4X1.5 datasheets, and the largest USB-C plug body that the USB specification allows
+# (12.35 x 6.5 mm). Boards sold under the same name differ by about half a millimeter.
 WALL_MM = 1.2
 BOTTOM_Z_MM = FLOOR_Z_MM + 0.1
 FLOOR_MM = 1.4
@@ -24,32 +27,41 @@ SKIN_MM = 1.4
 TRAY_RIGHT_X_MM = -64.6
 BOARD_BOTTOM_Z_MM = -8.1
 BOARD_SLOT_MM = 2.0
+# How far the front edge reaches into its slot. The pads of the first pins start behind it.
+BOARD_SLOT_DEPTH_MM = 0.5
+# Room below and above the board beside the plate, for the solder on those pins.
+BOARD_SOLDER_MM = (1.5, 4.0)
+# Lengthwise room for boards and jacks that are longer than documented.
+END_GAP_MM = 0.6
 BOARD_STOP_MM = 1.2
 TAPE_MM = 1.0
 # Half the distance between the controller's two rows of pins, less room for the solder.
 PAD_HALF_WIDTH_MM = 6.0
-USB_OPENING_MM = (9.8, 3.8)
-USB_RECESS_MM = (12.4, 7.4)
+PAD_LENGTH_MM = 26.0
+# Both leave 0.4 mm up and down, because sellers fit the USB-C port at different heights.
+USB_OPENING_MM = (9.8, 4.6)
+USB_RECESS_MM = (13.0, 8.0)
 
 JACK_CENTER_Z_MM = -7.0
 JACK_HEIGHT_MM = 5.0
 # Just below the inside of the case's curved side wall.
 JACK_WALL_TOP_Z_MM = nano.BASE_Z_MM - 0.1
-JACK_NOSE_RADIUS_MM = 2.7
+JACK_NOSE_RADIUS_MM = 2.9
 JACK_NOSE_LENGTH_MM = 2.0
-JACK_RECESS_RADIUS_MM = 4.5
+JACK_RECESS_RADIUS_MM = 4.75
 
 # Body pocket of an SS12D00 slide switch as (x, z), then the slot for its lever.
 SWITCH_X_MM = -88.0
 SWITCH_Z_MM = -2.6
-SWITCH_POCKET_MM = (8.8, 3.8)
-SWITCH_SLOT_MM = (4.6, 1.9)
+SWITCH_POCKET_MM = (9.2, 4.3)
+SWITCH_SLOT_MM = (4.6, 2.1)
 SWITCH_FACE_Y_MM = 65.3
 
 BUTTON_X_MM = -67.9
-BUTTON_MM = 4.2
-BUTTON_LEGS_MM = 6.4
-BUTTON_BOTTOM_Z_MM = -4.2
+# The 4x4x1.5 mm button has a 5.1 mm wide metal cover, and 6.5 mm across its legs.
+BUTTON_MM = 5.4
+BUTTON_LEGS_MM = 7.0
+BUTTON_BOTTOM_Z_MM = -2.6
 BUTTON_FACE_Y_MM = 62.7
 BUTTON_BACK_Y_MM = 61.1
 BUTTON_HOLE_RADIUS_MM = 0.9
@@ -65,9 +77,9 @@ def build(
     has_jack: bool,
     controller_width_mm: float = 18.0,
     controller_length_mm: float = 33.0,
-    usb_center_mm: float = 0.8,
-    jack_width_mm: float = 6.1,
-    jack_length_mm: float = 12.1,
+    usb_center_mm: float = 1.2,
+    jack_width_mm: float = 6.2,
+    jack_length_mm: float = 12.2,
     fit_clearance_mm: float = 0.25,
 ) -> tuple[Part, Part]:
     """Build the right and left holders, both in right-half coordinates.
@@ -78,7 +90,7 @@ def build(
     for name, value, low, high in (
         ("controller_width_mm", controller_width_mm, 17.5, 18.5),
         ("controller_length_mm", controller_length_mm, 30.0, 36.0),
-        ("usb_center_mm", usb_center_mm, 0.0, 2.4),
+        ("usb_center_mm", usb_center_mm, 0.4, 2.0),
         ("jack_width_mm", jack_width_mm, 5.5, 6.3),
         ("jack_length_mm", jack_length_mm, 10.0, 15.0),
         ("fit_clearance_mm", fit_clearance_mm, 0.1, 0.4),
@@ -132,13 +144,13 @@ def _build_holder(
 
     board_x = controller_center_x(board_width_mm, gap_mm)
     board_half = board_width_mm / 2.0 + gap_mm
-    board_back = PORT_FACE_Y_MM - board_length_mm - gap_mm
+    board_back = PORT_FACE_Y_MM - board_length_mm - END_GAP_MM
     tray_x = (board_x - board_half - WALL_MM, TRAY_RIGHT_X_MM)
     rail_top = BOARD_BOTTOM_Z_MM + BOARD_STOP_MM
 
     jack_x = jack_center_x(board_width_mm, jack_width_mm, gap_mm)
     jack_half = jack_width_mm / 2.0 + gap_mm
-    jack_back = PORT_FACE_Y_MM - jack_length_mm - gap_mm
+    jack_back = PORT_FACE_Y_MM - jack_length_mm - END_GAP_MM
     jack_bottom = JACK_CENTER_Z_MM - JACK_HEIGHT_MM / 2.0
     jack_left = jack_x - jack_half - WALL_MM
 
@@ -154,7 +166,7 @@ def _build_holder(
         ),
         box(
             (board_x - PAD_HALF_WIDTH_MM, board_x + PAD_HALF_WIDTH_MM),
-            (board_back, board_back + 20.0),
+            (board_back, board_back + PAD_LENGTH_MM),
             (BOTTOM_Z_MM, BOARD_BOTTOM_Z_MM - TAPE_MM),
         ),
     ]
@@ -187,6 +199,7 @@ def _build_holder(
     holder += _button_support(plate_y, joint_y)
     holder += _screw_arms(tab_holes, tray_x)
 
+    slot_y = PORT_FACE_Y_MM - BOARD_SLOT_DEPTH_MM
     usb_z = BOARD_BOTTOM_Z_MM + usb_center_mm
     usb_width, usb_height = (size / 2.0 for size in USB_OPENING_MM)
     recess_width, recess_height = (size / 2.0 for size in USB_RECESS_MM)
@@ -195,8 +208,13 @@ def _build_holder(
         # The controller's front edge slides into a slot that keeps it from lifting.
         box(
             (board_x - board_half, board_x + board_half),
-            (plate_y - 0.1, PORT_FACE_Y_MM),
+            (slot_y - 0.1, PORT_FACE_Y_MM),
             (BOARD_BOTTOM_Z_MM, BOARD_BOTTOM_Z_MM + BOARD_SLOT_MM),
+        ),
+        box(
+            (board_x - board_half, board_x + board_half),
+            (plate_y - 0.1, slot_y),
+            (BOARD_BOTTOM_Z_MM - BOARD_SOLDER_MM[0], BOARD_BOTTOM_Z_MM + BOARD_SOLDER_MM[1]),
         ),
         # The USB-C port starts behind the board's front edge, so its opening also cuts the slot.
         box(
@@ -206,7 +224,8 @@ def _build_holder(
         ),
         box(
             (board_x - recess_width, board_x + recess_width),
-            (skin_y, outside_y + 1.0),
+            # No skin here: the plug must reach the port, which sticks out only 0.5 mm.
+            (PORT_FACE_Y_MM, outside_y + 1.0),
             (usb_z - recess_height, usb_z + recess_height),
         ),
         # The button's body, then its legs, then the hole for a paperclip.

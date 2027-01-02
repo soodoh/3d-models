@@ -23,10 +23,10 @@ PARAMETERS = {
     "fit_clearance_mm": 0.25,
     "controller_width_mm": 18.0,
     "controller_length_mm": 33.0,
-    "usb_center_mm": 0.8,
+    "usb_center_mm": 1.2,
     # Wired only
-    "jack_width_mm": 6.1,
-    "jack_length_mm": 12.1,
+    "jack_width_mm": 6.2,
+    "jack_length_mm": 12.2,
     # Wireless only
     "battery_length_mm": 32.0,
     "battery_width_mm": 26.0,
@@ -47,11 +47,12 @@ PRINT_NOTES = (
     "display, or trackball to export one group.\n"
     "  Case: print the cases upright with supports, and the bottom plates flat. Use M4 heat-set "
     "inserts (6 mm wide, 4-5 mm long) and M4x8 countersunk screws.\n"
-    "  Controller holders: print flat, without supports. Measure the controller first: "
-    "usb_center_mm is the height of the USB-C port's center above the underside of its board. "
-    "Solder the wires before mounting. Put the controller in with its parts facing up, front edge "
-    "first, on 1 mm double-sided foam tape. The 4x4x1.5 mm reset button slides in from above with "
-    "its actuator facing out, and is pressed with a paperclip. Set an M4 insert flush with the "
+    "  Controller holders: print flat, without supports. The defaults fit boards up to 33.6 mm "
+    "long and 18.5 mm wide, with the USB-C port's center 0.8-1.6 mm above the underside of the "
+    "board; set usb_center_mm for other boards. Solder the wires before mounting, and trim the "
+    "ends below the board. Put the controller in with its parts facing up, front edge first, on "
+    "1 mm double-sided foam tape. The 4x4x1.5 mm reset button slides in from above with its "
+    "actuator facing out, and is pressed with a paperclip. Set an M4 insert flush with the "
     "underside of each tab in the case; a 5 mm one pushes through the thin skin above the left "
     "half's blind hole. Attach each holder with two M4x8 countersunk screws before the bottom "
     "plate.\n"
@@ -65,7 +66,8 @@ PRINT_NOTES = (
     "layers, and the top housing with its flange on the bed. Glue the top housing into its seat. "
     "The ball rests on three static ceramic bearings pressed into the pads. board_to_ball_gap_mm "
     "is the distance from the sensor board's ball-facing side to the ball: the PMW3610 datasheet "
-    "gives 5.8 mm for a 1.6 mm board. Tune it in 0.1 mm steps if tracking is unreliable. Use M3 "
+    "gives 5.8 mm for a 1.6 mm board. Tune it in 0.1 mm steps if tracking is unreliable. Solder "
+    "the sensor wires from the back and trim them to 1 mm on the side that faces the ball. Use M3 "
     "heat-set inserts no longer than 3 mm for the two board screws, and up to 5 mm in the top "
     "housing. All five screws are M3x8; the board screws pass through the sensor cover.\n"
     "  License: dimensions are derived from the Bastard Keyboards Charybdis, Charybdis Nano, and "
@@ -86,9 +88,9 @@ def build(
     fit_clearance_mm: float = 0.25,
     controller_width_mm: float = 18.0,
     controller_length_mm: float = 33.0,
-    usb_center_mm: float = 0.8,
-    jack_width_mm: float = 6.1,
-    jack_length_mm: float = 12.1,
+    usb_center_mm: float = 1.2,
+    jack_width_mm: float = 6.2,
+    jack_length_mm: float = 12.2,
     battery_length_mm: float = 32.0,
     battery_width_mm: float = 26.0,
     ball_diameter_mm: float = 34.0,

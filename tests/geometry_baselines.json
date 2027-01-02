@@ -1,11 +1,11 @@
 {
   "charybdis_nano/default": {
     "charybdis_nano_trackball_bearing_ring": {
-      "area": 4229.222434,
+      "area": 4238.646425,
       "center": [
-        -0.003235,
-        0.112113,
-        -16.314737
+        -0.090195,
+        0.0705,
+        -16.278813
       ],
       "maximum": [
         22.33,
@@ -19,14 +19,14 @@
       ],
       "solids": 1,
       "valid": true,
-      "volume": 5973.903494
+      "volume": 5936.953286
     },
     "charybdis_nano_trackball_lens_adapter": {
-      "area": 1729.660445,
+      "area": 1729.183181,
       "center": [
-        0.501916,
-        -0.725932,
-        2.145194
+        0.439924,
+        -0.757601,
+        2.152306
       ],
       "maximum": [
         14.830593,
@@ -40,7 +40,7 @@
       ],
       "solids": 1,
       "valid": true,
-      "volume": 1964.812916
+      "volume": 1955.191291
     },
     "charybdis_nano_trackball_sensor_cover": {
       "area": 3219.236586,
@@ -127,11 +127,11 @@
       "volume": 63328.055374
     },
     "charybdis_nano_wired_left_controller_holder": {
-      "area": 5630.833508,
+      "area": 5707.144672,
       "center": [
-        77.792451,
-        50.777703,
-        -8.551687
+        77.717085,
+        50.299246,
+        -8.756841
       ],
       "maximum": [
         98.64,
@@ -145,7 +145,7 @@
       ],
       "solids": 1,
       "valid": true,
-      "volume": 5542.204559
+      "volume": 5637.435892
     },
     "charybdis_nano_wired_right_bottom_plate": {
       "area": 27402.512871,
@@ -190,11 +190,11 @@
       "volume": 83231.230516
     },
     "charybdis_nano_wired_right_controller_holder": {
-      "area": 5617.86417,
+      "area": 5694.169899,
       "center": [
-        -77.718161,
-        50.871403,
-        -8.547788
+        -77.643703,
+        50.389243,
+        -8.75393
       ],
       "maximum": [
         -54.57,
@@ -208,16 +208,16 @@
       ],
       "solids": 1,
       "valid": true,
-      "volume": 5516.931088
+      "volume": 5612.152398
     }
   },
   "charybdis_nano/top_usb": {
     "charybdis_nano_wired_left_controller_holder": {
-      "area": 5632.102563,
+      "area": 5703.414672,
       "center": [
-        77.794922,
-        50.767329,
-        -8.653375
+        77.717327,
+        50.296628,
+        -8.82308
       ],
       "maximum": [
         98.64,
@@ -231,14 +231,14 @@
       ],
       "solids": 1,
       "valid": true,
-      "volume": 5536.967916
+      "volume": 5636.081892
     },
     "charybdis_nano_wired_right_controller_holder": {
-      "area": 5619.133226,
+      "area": 5690.439899,
       "center": [
-        -77.720573,
-        50.86107,
-        -8.649938
+        -77.643929,
+        50.386634,
+        -8.820466
       ],
       "maximum": [
         -54.57,
@@ -252,16 +252,16 @@
       ],
       "solids": 1,
       "valid": true,
-      "volume": 5511.694445
+      "volume": 5610.798398
     }
   },
   "charybdis_nano/wide_trackball_gap": {
     "charybdis_nano_trackball_bearing_ring": {
-      "area": 4290.648399,
+      "area": 4300.07239,
       "center": [
-        -0.002872,
-        0.109284,
-        -16.48726
+        -0.087511,
+        0.068764,
+        -16.452128
       ],
       "maximum": [
         22.33,
@@ -275,14 +275,14 @@
       ],
       "solids": 1,
       "valid": true,
-      "volume": 6136.547266
+      "volume": 6099.597057
     },
     "charybdis_nano_trackball_lens_adapter": {
-      "area": 1729.373939,
+      "area": 1728.896675,
       "center": [
-        0.504337,
-        -0.723573,
-        2.148318
+        0.442494,
+        -0.755161,
+        2.15543
       ],
       "maximum": [
         14.830593,
@@ -296,7 +296,7 @@
       ],
       "solids": 1,
       "valid": true,
-      "volume": 1969.130533
+      "volume": 1959.508908
     },
     "charybdis_nano_trackball_sensor_cover": {
       "area": 3219.236586,
@@ -343,11 +343,11 @@
   },
   "charybdis_nano/wireless": {
     "charybdis_nano_trackball_bearing_ring": {
-      "area": 4229.222434,
+      "area": 4238.646425,
       "center": [
-        -0.003235,
-        0.112113,
-        -16.314737
+        -0.090195,
+        0.0705,
+        -16.278813
       ],
       "maximum": [
         22.33,
@@ -361,14 +361,14 @@
       ],
       "solids": 1,
       "valid": true,
-      "volume": 5973.903494
+      "volume": 5936.953286
     },
     "charybdis_nano_trackball_lens_adapter": {
-      "area": 1729.660445,
+      "area": 1729.183181,
       "center": [
-        0.501916,
-        -0.725932,
-        2.145194
+        0.439924,
+        -0.757601,
+        2.152306
       ],
       "maximum": [
         14.830593,
@@ -382,7 +382,7 @@
       ],
       "solids": 1,
       "valid": true,
-      "volume": 1964.812916
+      "volume": 1955.191291
     },
     "charybdis_nano_trackball_sensor_cover": {
       "area": 3219.236586,
@@ -490,11 +490,11 @@
       "volume": 62106.174601
     },
     "charybdis_nano_wireless_left_controller_holder": {
-      "area": 5429.970748,
+      "area": 5505.531694,
       "center": [
-        77.330107,
-        51.059325,
-        -8.138045
+        77.222663,
+        50.577997,
+        -8.358729
       ],
       "maximum": [
         98.64,
@@ -508,7 +508,7 @@
       ],
       "solids": 1,
       "valid": true,
-      "volume": 5341.20611
+      "volume": 5419.339059
     },
     "charybdis_nano_wireless_right_bottom_plate": {
       "area": 27904.112871,
@@ -553,11 +553,11 @@
       "volume": 82009.349718
     },
     "charybdis_nano_wireless_right_controller_holder": {
-      "area": 5417.001411,
+      "area": 5492.556921,
       "center": [
-        -77.250809,
-        51.157906,
-        -8.132033
+        -77.143997,
+        50.672939,
+        -8.353833
       ],
       "maximum": [
         -54.57,
@@ -571,7 +571,7 @@
       ],
       "solids": 1,
       "valid": true,
-      "volume": 5315.932639
+      "volume": 5394.055565
     }
   },
   "charybdis_nano/wireless_small_battery": {
