@@ -122,7 +122,7 @@ VARIANTS: dict[str, dict[str, dict[str, Any]]] = {
             "part": "bottom_plate",
             "battery_width_mm": 21.0,
         },
-        "top_usb": {"part": "controller", "usb_center_mm": 2.4},
+        "top_usb": {"part": "controller", "usb_center_mm": 2.0},
         "wide_trackball_gap": {"part": "trackball", "board_to_ball_gap_mm": 6.0},
     },
 }

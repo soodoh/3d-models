@@ -44,6 +44,22 @@ class CharybdisNanoTrackballTests(unittest.TestCase):
             with self.subTest(parts=(first, second)):
                 self.assertLess(_overlap(shapes[first], shapes[second]), 1e-3)
 
+    def test_sensor_wire_joints_clear_the_ring_and_lens_adapter(self) -> None:
+        # Six joints, 2.54 mm apart, 15.2 mm from the line through the sensor board's two screws.
+        ring_bottom = self.parts["bearing_ring"].bounding_box().min.Z
+        adapter = Pos(0, 0, ring_bottom) * self.parts["lens_adapter"]
+        turn = math.atan2(7.37, 16.97)
+        for index in range(6):
+            x, y = 15.2, -6.1 + 2.54 * index
+            center = (
+                x * math.cos(turn) - y * math.sin(turn),
+                x * math.sin(turn) + y * math.cos(turn),
+            )
+            joint = Pos(*center, ring_bottom + 0.6) * Cylinder(1.1, 1.2)
+            with self.subTest(joint=index + 1):
+                self.assertLess(_overlap(self.parts["bearing_ring"], joint), 1e-3)
+                self.assertLess(_overlap(adapter, joint), 1e-3)
+
     def test_ring_supports_the_back_of_every_bearing(self) -> None:
         ring = self.parts["bearing_ring"]
         for direction in contact_directions():

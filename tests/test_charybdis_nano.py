@@ -14,7 +14,16 @@ from print_models.models import _charybdis_nano_shell as nano
 from print_models.models import _charybdis_nano_trackball as trackball
 from print_models.models import charybdis_nano as model
 
-WIDTH_MM, LENGTH_MM = 18.0, 33.0
+# The controller's nominal width in the holder; the boards themselves are 17.78-18.3 mm wide.
+WIDTH_MM = 18.0
+JACK_WIDTH_MM = 6.2
+# (board length, width, and height of the USB-C port's center above the board's underside)
+CONTROLLERS = {
+    "documented board, low port": (33.0, 17.78, 0.8),
+    "documented board, high port": (33.0, 17.78, 1.6),
+    "large board, low port": (33.5, 18.3, 0.8),
+    "large board, high port": (33.5, 18.3, 1.6),
+}
 GAP_MM = 0.25
 FACE_Y_MM = holder.PORT_FACE_Y_MM
 OUTSIDE_Y_MM = nano.REAR_PLUG_Y_MM[1]
@@ -107,16 +116,25 @@ class VariantTests:
                 others = [parts[other] for other in names[index + 1 :]]
                 self.assertLess(_overlap(parts[name], others), 0.01)
 
+    def test_controllers_and_usb_plugs_of_every_size_fit(self) -> None:
+        for side, half in self.halves.items():
+            for name, (length, width, usb_center) in CONTROLLERS.items():
+                with self.subTest(half=side, controller=name):
+                    board = _controller(length, width, usb_center)
+                    plug = _plugs(self.variant, usb_center)["usb plug"]
+                    self.assertLess(_overlap(board, half.values()), 0.01)
+                    self.assertLess(_overlap(plug, half.values()), 0.01)
+
     def test_electronics_are_held_against_plugs_and_button_presses(self) -> None:
         # Each part must hit the holder soon after moving the way a plug or a press pushes it.
         for side, half in self.halves.items():
             for name, (x, y, z) in (
-                ("controller", (0, -0.6, 0)),
-                ("controller", (0, 0.6, 0)),
+                ("controller", (0, -0.8, 0)),
+                ("controller", (0, 0.8, 0)),
                 ("controller", (0, 0, -0.3)),
-                ("controller", (0.6, 0, 0)),
-                ("controller", (-0.6, 0, 0)),
-                ("button", (0, -0.6, 0)),
+                ("controller", (0.8, 0, 0)),
+                ("controller", (-0.8, 0, 0)),
+                ("button", (0, -0.8, 0)),
                 ("button", (0, 0, -0.3)),
                 *self.port_pushes,
             ):
@@ -179,11 +197,11 @@ class VariantTests:
 class WiredTests(VariantTests, unittest.TestCase):
     variant = "wired"
     port_pushes = (
-        ("jack", (0, -0.6, 0)),
-        ("jack", (0, 0.6, 0)),
+        ("jack", (0, -0.8, 0)),
+        ("jack", (0, 0.8, 0)),
         ("jack", (0, 0, -0.3)),
-        ("jack", (0.6, 0, 0)),
-        ("jack", (-0.6, 0, 0)),
+        ("jack", (0.8, 0, 0)),
+        ("jack", (-0.8, 0, 0)),
     )
 
     def test_jack_and_button_drop_in_from_above(self) -> None:
@@ -205,7 +223,7 @@ class WiredTests(VariantTests, unittest.TestCase):
 
     def test_measured_sizes_still_fit(self) -> None:
         for changes in (
-            {"usb_center_mm": 2.4},
+            {"usb_center_mm": 2.0},
             {"controller_width_mm": 18.5, "jack_width_mm": 6.3, "fit_clearance_mm": 0.4},
             {"controller_length_mm": 35.0, "jack_length_mm": 14.0},
         ):
@@ -222,9 +240,9 @@ class WiredTests(VariantTests, unittest.TestCase):
 class WirelessTests(VariantTests, unittest.TestCase):
     variant = "wireless"
     port_pushes = (
-        ("power switch", (0, 0.6, 0)),
-        ("power switch", (0.6, 0, 0)),
-        ("power switch", (-0.6, 0, 0)),
+        ("power switch", (0, 0.8, 0)),
+        ("power switch", (0.8, 0, 0)),
+        ("power switch", (-0.8, 0, 0)),
         ("power switch", (0, 0, -0.3)),
     )
 
@@ -282,57 +300,73 @@ class CharybdisNanoTests(unittest.TestCase):
 
 
 def _electronics(variant):
-    """The controller with its USB-C port, the reset button, and the jack or power switch."""
-    x = holder.controller_center_x(WIDTH_MM, GAP_MM)
-    bottom = holder.BOARD_BOTTOM_Z_MM + 0.02
-    front = FACE_Y_MM - 0.05
-    usb_z = bottom + 0.8
-    controller = _block((x - 9, x + 9), (front - LENGTH_MM, front), (bottom, bottom + 1.6))
-    # Parts on top, and the solder and wire tails below both rows of pins.
-    controller += _block((x - 7, x + 7), (front - 31, front - 7), (bottom, bottom + 3.2))
-    controller += _block((x - 4.6, x + 4.6), (front - 6, front + 1.3), (usb_z - 1.6, usb_z + 1.6))
-    for side in (-1, 1):
-        row = x + side * 7.62
-        controller += _block(
-            (row - 0.9, row + 0.9), (front - 31.5, front - 2.0), (bottom - 1.8, bottom)
-        )
-
+    """The largest controller, the reset button, and the jack or power switch."""
+    parts = {"controller": _controller(*CONTROLLERS["large board, low port"])}
     x = holder.BUTTON_X_MM
-    z = holder.BUTTON_BOTTOM_Z_MM + 2.02
+    z = holder.BUTTON_BOTTOM_Z_MM + 2.57
     back = holder.BUTTON_BACK_Y_MM + 0.05
-    button = _block((x - 2, x + 2), (back, back + 1.0), (z - 2, z + 2))
-    button += _rod(x, z, 1.0, back + 1.0, back + 1.5)
-    button += _block((x - 3.1, x + 3.1), (back, back + 0.3), (z - 2, z + 2))
-    parts = {"controller": controller, "button": button}
+    # MLD-TS-4X4X1.5: metal cover, legs, and a 2 mm wide brass actuator.
+    button = _block((x - 2.55, x + 2.55), (back, back + 1.16), (z - 2.55, z + 2.55))
+    button += _rod(x, z, 1.0, back + 1.1, back + 1.5)
+    for side in (-1, 1):
+        leg = z + side * 1.85
+        button += _block((x - 3.25, x + 3.25), (back, back + 0.5), (leg - 0.25, leg + 0.25))
+    parts["button"] = button
     if variant == "wireless":
+        # SS-12D00G3: 8.8 x 3.9 x 3.5 mm, with a 3 mm long lever that moves 2 mm.
         x, z = holder.SWITCH_X_MM, holder.SWITCH_Z_MM
         face = holder.SWITCH_FACE_Y_MM - 0.05
-        switch = _block((x - 4.3, x + 4.3), (face - 3.5, face), (z - 1.85, z + 1.85))
-        switch += _block((x - 1.7, x + 1.7), (face, face + 4.0), (z - 0.75, z + 0.75))
-        switch += _block((x - 3.0, x + 3.0), (face - 7.5, face - 3.5), (z - 0.3, z + 0.3))
+        switch = _block((x - 4.4, x + 4.4), (face - 3.5, face), (z - 1.95, z + 1.95))
+        switch += _block((x - 1.75, x + 1.75), (face, face + 3.0), (z - 0.75, z + 0.75))
+        switch += _block((x - 2.75, x + 2.75), (face - 6.5, face - 3.5), (z - 0.25, z + 0.25))
         return parts | {"power switch": switch}
 
-    x = holder.jack_center_x(WIDTH_MM, 6.1, GAP_MM)
+    # PJ-320A: 12.2 x 6.2 x 5 mm with a 2 mm long nose, and legs that face up here.
+    x = holder.jack_center_x(WIDTH_MM, JACK_WIDTH_MM, GAP_MM)
     z = holder.JACK_CENTER_Z_MM + 0.02
-    jack = _block((x - 3.05, x + 3.05), (front - 12.1, front), (z - 2.5, z + 2.5))
+    front = FACE_Y_MM - 0.05
+    jack = _block((x - 3.1, x + 3.1), (front - 12.2, front), (z - 2.5, z + 2.5))
     jack += _rod(x, z, 2.5, front, front + 2.0)
-    jack += _block((x - 2.5, x + 2.5), (front - 11, front - 2), (z + 2.5, z + 6.0))
+    jack += _block((x - 2.5, x + 2.5), (front - 11.9, front - 2.7), (z + 2.5, z + 6.0))
     return parts | {"jack": jack}
 
 
-def _plugs(variant):
-    """Cable plugs pushed in against the skin, and a paperclip through the button hole."""
-    start, end = FACE_Y_MM + holder.SKIN_MM + 0.7, OUTSIDE_Y_MM + 15.0
+def _controller(length, width, usb_center):
+    """A SuperMini nRF52840 with solder on both sides of its pins, pushed against the plate."""
+    x = holder.controller_center_x(WIDTH_MM, GAP_MM)
+    bottom = holder.BOARD_BOTTOM_Z_MM + 0.02
+    front = FACE_Y_MM - 0.05
+    usb_z = bottom + usb_center
+    half = width / 2.0
+    board = _block((x - half, x + half), (front - length, front), (bottom, bottom + 1.6))
+    board += _block((x - 6.5, x + 6.5), (front - 31.0, front - 7.5), (bottom, bottom + 2.8))
+    board += _block((x - 4.55, x + 4.55), (front - 6.1, front + 0.5), (usb_z - 1.6, usb_z + 1.6))
+    # The first pins are 1.26 mm behind the front edge; the port's legs are beside it.
+    for side in (-1, 1):
+        for offset, start, end in ((7.62, 0.5, 32.0), (5.58, 0.5, 6.6)):
+            row = x + side * offset
+            board += _block(
+                (row - 0.8, row + 0.8), (front - end, front - start), (bottom - 1.2, bottom + 2.8)
+            )
+    return board
+
+
+def _plugs(variant, usb_center=0.8):
+    """Fully inserted cable plugs, and a paperclip through the button hole."""
+    end = OUTSIDE_Y_MM + 15.0
     usb_x = holder.controller_center_x(WIDTH_MM, GAP_MM)
-    usb_z = holder.BOARD_BOTTOM_Z_MM + 0.8
-    jack_x = holder.jack_center_x(WIDTH_MM, 6.1, GAP_MM)
+    usb_z = holder.BOARD_BOTTOM_Z_MM + usb_center
+    jack_x = holder.jack_center_x(WIDTH_MM, JACK_WIDTH_MM, GAP_MM)
     button_z = holder.BUTTON_BOTTOM_Z_MM + holder.BUTTON_MM / 2.0
     plugs = {
-        "usb plug": _block((usb_x - 6.0, usb_x + 6.0), (start, end), (usb_z - 3.25, usb_z + 3.25)),
+        # The largest plug body allowed by the USB specification, touching the port.
+        "usb plug": _block(
+            (usb_x - 6.175, usb_x + 6.175), (FACE_Y_MM + 0.5, end), (usb_z - 3.25, usb_z + 3.25)
+        ),
         "paperclip": _rod(holder.BUTTON_X_MM, button_z, 0.5, holder.BUTTON_FACE_Y_MM, end),
     }
     if variant == "wired":
-        plugs["audio plug"] = _rod(jack_x, holder.JACK_CENTER_Z_MM, 4.25, start, end)
+        plugs["audio plug"] = _rod(jack_x, holder.JACK_CENTER_Z_MM, 4.5, FACE_Y_MM + 2.0, end)
     return plugs
 
 

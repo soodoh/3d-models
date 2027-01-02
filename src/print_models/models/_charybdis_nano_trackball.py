@@ -14,6 +14,11 @@ if TYPE_CHECKING:
 BOARD_SCREWS = ((7.37, -16.97), (-7.37, 16.97))
 HOUSING_SCREWS = ((-16.68, -1.51), (16.49, -2.37), (-0.27, 16.68), (-10.35, -13.16))
 BOARD_INSERT_RADIUS_MM = 2.3
+# First and last solder joint of the sensor board's wires, which face the ring. They need a pocket
+# so the board sits flat and keeps its distance from the ball.
+WIRE_JOINTS = ((16.37, 0.46), (11.31, 12.11))
+WIRE_JOINT_RADIUS_MM = 1.3
+WIRE_JOINT_DEPTH_MM = 1.4
 # Holds a 3 mm long M3 heat-set insert and stops below the posts of the upstream top housing.
 BOARD_BOSS_TOP_Z_MM = -19.1
 HOUSING_SCREW_RADIUS_MM = 1.5
@@ -273,6 +278,7 @@ def _build_ring(
     for azimuth in PAD_AZIMUTHS_DEGREES:
         body -= pocket.rotate(Axis.Z, azimuth)
 
+    body -= _wire_joint_pocket(board_z_mm)
     body -= cylinders_at(BOARD_SCREWS, BOARD_INSERT_RADIUS_MM, board_z_mm, pad_height_mm)
     body -= cylinders_at(HOUSING_SCREWS, HOUSING_SCREW_RADIUS_MM, board_z_mm, ring_height_mm)
     head_depth_mm = HOUSING_SCREW_HEAD_RADIUS_MM - HOUSING_SCREW_RADIUS_MM
@@ -281,6 +287,17 @@ def _build_ring(
         (board_z_mm + head_depth_mm, HOUSING_SCREW_RADIUS_MM),
     )
     return body - [Pos(x_mm, y_mm, 0.0) * screw_head for x_mm, y_mm in HOUSING_SCREWS]
+
+
+def _wire_joint_pocket(board_z_mm: float) -> Part:
+    """Return the space for the sensor wires' solder joints, from the board toward the ball."""
+    from build123d import Axis, Pos, SlotCenterToCenter, extrude
+
+    (x1, y1), (x2, y2) = WIRE_JOINTS
+    slot = SlotCenterToCenter(math.dist(*WIRE_JOINTS), 2.0 * WIRE_JOINT_RADIUS_MM)
+    slot = slot.rotate(Axis.Z, math.degrees(math.atan2(y2 - y1, x2 - x1)))
+    center = Pos((x1 + x2) / 2.0, (y1 + y2) / 2.0, board_z_mm)
+    return center * extrude(slot, amount=WIRE_JOINT_DEPTH_MM, dir=(0, 0, 1))
 
 
 def _bearing_pocket(radius_mm: float, depth_mm: float) -> Part:
@@ -320,6 +337,7 @@ def _build_lens_adapter(
             thickness_mm - relief_mm,
             relief_mm,
         )
+    adapter -= _wire_joint_pocket(0.0)
     bottom_mm = 0.0
     for length_mm, width_mm, height_mm in LENS_WINDOW_STEPS:
         step_mm = thickness_mm - bottom_mm if height_mm is None else height_mm
