@@ -594,32 +594,7 @@ def _build_tray(has_ball: bool, clearance_mm: float) -> Part:
     bottom_mm = FLOOR_Z_MM + 0.1
     floor_mm = bottom_mm + TRAY_FLOOR_MM
     gap = clearance_mm
-    left_mm, right_mm = -94.28 + gap, -63.58 - gap
-    plug = nano.rear_cut(
-        (
-            (left_mm, bottom_mm),
-            (left_mm, -0.93 - gap),
-            (-89.95 + gap, 4.0 - gap),
-            (-65.25 - gap, 4.0 - gap),
-            (right_mm, 2.1 - gap),
-            (right_mm, bottom_mm),
-        ),
-        61.2,
-        66.5,
-    )
-    # A lip behind the top edge blocks the light and keeps the tray from pulling out.
-    plug += nano.rear_cut(
-        (
-            (left_mm, bottom_mm),
-            (left_mm, -0.93 - gap),
-            (-88.18 + gap, 6.0 - gap),
-            (-65.0 - gap, 6.0 - gap),
-            (right_mm, 4.6 - gap),
-            (right_mm, bottom_mm),
-        ),
-        61.2,
-        63.67 - gap,
-    )
+    plug = nano.rear_plug(bottom_mm, gap)
     length_mm, width_mm = BOARD_MM
     center_x = BOARD_CENTER_X_MM
     front_mm = BOARD_REAR_Y_MM - length_mm

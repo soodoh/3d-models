@@ -142,8 +142,8 @@ Model conventions:
 
 ## Attribution
 
-`charybdis_nano_case`, `charybdis_nano_wireless_case`, and `charybdis_trackball_mount` are
-derived from the [Charybdis](https://github.com/Bastardkb/Charybdis) and
+`charybdis_nano_case`, `charybdis_nano_controller_holder`, `charybdis_nano_wireless_case`, and
+`charybdis_trackball_mount` are derived from the [Charybdis](https://github.com/Bastardkb/Charybdis) and
 [Skeletyl](https://github.com/Bastardkb/Skeletyl) keyboards by Quentin Lebastard (Bastard
 Keyboards), licensed under
 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). These models and anything

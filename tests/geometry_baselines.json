@@ -171,6 +171,94 @@
       "volume": 48208.750154
     }
   },
+  "charybdis_nano_controller_holder/default": {
+    "charybdis_nano_controller_holder_left_controller_holder": {
+      "area": 4285.337921,
+      "center": [
+        77.33321,
+        50.45594,
+        -4.732717
+      ],
+      "maximum": [
+        98.64,
+        66.5,
+        5.75
+      ],
+      "minimum": [
+        54.57,
+        26.1,
+        -7.9
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 3541.240531
+    },
+    "charybdis_nano_controller_holder_right_controller_holder": {
+      "area": 4276.594682,
+      "center": [
+        -77.27921,
+        50.510508,
+        -4.728281
+      ],
+      "maximum": [
+        -54.57,
+        66.5,
+        5.75
+      ],
+      "minimum": [
+        -98.23,
+        26.1,
+        -7.9
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 3531.844801
+    }
+  },
+  "charybdis_nano_controller_holder/top_usb": {
+    "charybdis_nano_controller_holder_left_controller_holder": {
+      "area": 4286.606977,
+      "center": [
+        77.336399,
+        50.439218,
+        -4.892215
+      ],
+      "maximum": [
+        98.64,
+        66.5,
+        5.75
+      ],
+      "minimum": [
+        54.57,
+        26.1,
+        -7.9
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 3536.003889
+    },
+    "charybdis_nano_controller_holder_right_controller_holder": {
+      "area": 4277.863737,
+      "center": [
+        -77.282328,
+        50.493823,
+        -4.888198
+      ],
+      "maximum": [
+        -54.57,
+        66.5,
+        5.75
+      ],
+      "minimum": [
+        -98.23,
+        26.1,
+        -7.9
+      ],
+      "solids": 1,
+      "valid": true,
+      "volume": 3526.608158
+    }
+  },
   "charybdis_nano_wireless_case/default": {
     "charybdis_nano_wireless_case_display_retainer": {
       "area": 762.711504,
