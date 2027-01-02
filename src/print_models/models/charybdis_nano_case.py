@@ -26,9 +26,10 @@ PRINT_NOTES = (
     "Print the cases upright with supports under the key wells and ball seat, and the bottom "
     "plates flat with the countersinks on the bed. Glue the trackball top housing into its seat. "
     "The rear opening and its two inner tabs take the upstream Splinktegrated USB-C and audio jack "
-    "adapters. Use M4 heat-set inserts (6 mm wide, 4 mm long) and M4 countersunk screws. The "
-    "dimensions are derived from the Bastard Keyboards Charybdis Nano and Skeletyl by Quentin "
-    "Lebastard, CC BY-NC-SA 4.0; keep that attribution and license for redistributed derivatives."
+    "adapters, or the charybdis_nano_controller_holder parts for a handwired nice!nano. Use M4 "
+    "heat-set inserts (6 mm wide, 4-5 mm long) and M4x8 countersunk screws. The dimensions are "
+    "derived from the Bastard Keyboards Charybdis Nano and Skeletyl by Quentin Lebastard, "
+    "CC BY-NC-SA 4.0; keep that attribution and license for redistributed derivatives."
 )
 
 Vector = tuple[float, float, float]
@@ -171,6 +172,8 @@ PORT_CUTS = (
     # Shallow relief for the adapter's flange on the outside.
     (66.07, 72.0, ((-93.98, -0.58), (-93.98, 1.99), (-92.48, 3.7), (-90.21, 3.7))),
 )
+# First and last y of a holder's plate in the rear opening.
+REAR_PLUG_Y_MM = (61.2, 66.5)
 # Arched openings between the index column and the thumb, seen from the side as (y, z).
 RIGHT_SIDE_OPENING = (
     (-3.7, 10.3),
@@ -562,6 +565,37 @@ def rear_cut(profile: Sequence[Point], y_min: float, y_max: float) -> Part:
 
     face = Face(Wire.make_polygon([(x, y_min, z) for x, z in profile], close=True))
     return extrude(face, amount=y_max - y_min, dir=(0, 1, 0))
+
+
+def rear_plug(bottom_mm: float, gap_mm: float) -> Part:
+    """Return a plate that fills the rear opening from below, for controller holders."""
+    left_mm, right_mm = -94.28 + gap_mm, -63.58 - gap_mm
+    y_min, y_max = REAR_PLUG_Y_MM
+    plug = rear_cut(
+        (
+            (left_mm, bottom_mm),
+            (left_mm, -0.93 - gap_mm),
+            (-89.95 + gap_mm, 4.0 - gap_mm),
+            (-65.25 - gap_mm, 4.0 - gap_mm),
+            (right_mm, 2.1 - gap_mm),
+            (right_mm, bottom_mm),
+        ),
+        y_min,
+        y_max,
+    )
+    # A lip behind the top edge blocks the light and keeps the holder from pulling out.
+    return plug + rear_cut(
+        (
+            (left_mm, bottom_mm),
+            (left_mm, -0.93 - gap_mm),
+            (-88.18 + gap_mm, 6.0 - gap_mm),
+            (-65.0 - gap_mm, 6.0 - gap_mm),
+            (right_mm, 4.6 - gap_mm),
+            (right_mm, bottom_mm),
+        ),
+        y_min,
+        63.67 - gap_mm,
+    )
 
 
 def _side_cut(has_ball: bool) -> Part:
